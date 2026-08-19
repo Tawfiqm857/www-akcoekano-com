@@ -1818,6 +1818,11 @@ export type Database = {
         Args: { _dry_run?: boolean; _payload: Json }
         Returns: Json
       }
+      admin_bulk_import_results_authz_note: { Args: never; Returns: undefined }
+      admin_ensure_students: {
+        Args: { _dry_run?: boolean; _payload: Json }
+        Returns: Json
+      }
       admin_import_iss_lvt_2022: {
         Args: { _dry_run?: boolean; _payload: Json }
         Returns: Json
