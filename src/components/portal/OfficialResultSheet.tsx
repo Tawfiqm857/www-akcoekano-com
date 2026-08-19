@@ -83,7 +83,7 @@ export function buildOfficialSheets(rows: ArchiveRow[]): OfficialSheet[] {
   // Career totals per student across everything currently in view.
   const career = new Map<string, { units: number; points: number }>();
   for (const r of rows) {
-    const gp = resolveGradePoint(r.grade_point, r.total_score, r.grade);
+    const gp = resolveGradePoint(r.grade_point, r.grade, r.total_score);
     const cu = resolveUnits(r.credit_units);
     if (gp === null || cu === null || cu === 0) continue;
     const c = career.get(r.student_id) ?? { units: 0, points: 0 };
@@ -140,7 +140,7 @@ export function buildOfficialSheets(rows: ArchiveRow[]): OfficialSheet[] {
     for (const s of sheet.students) {
       for (const r of s.byCourse.values()) {
         const cu = resolveUnits(r.credit_units) ?? 0;
-        const gp = resolveGradePoint(r.grade_point, r.total_score, r.grade);
+        const gp = resolveGradePoint(r.grade_point, r.grade, r.total_score);
         s.tcr += cu;
         if (gp !== null && cu > 0) {
           s.tgp += gp * cu;
