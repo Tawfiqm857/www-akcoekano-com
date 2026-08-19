@@ -90,9 +90,10 @@ Access and approval chain: any signed-in staff member may open the editor for sh
 
 ## Order of work
 
-1. Migration for `sheet_layouts` + `sheet_change_requests`.
-2. `OfficialResultSheet` component + shared column model; wire broadsheet, transcript, archive.
-3. Match the PDF/DOCX exports to the same layout.
-4. Tolerant import + draft-on-incomplete + skipped-row CSV in the validation report.
-5. Column editor (courses + display columns) with the scoped approval chain and audit entries.
-6. Verify against the uploaded Business Education 200L sheet: same headers, same groupings, same totals.
+1. Migration for `sheet_layouts` + `sheet_change_requests`; create the EGC department.
+2. Tolerant import + draft-on-incomplete + skipped-row CSV in the validation report.
+3. Import the outstanding workbooks file by file (dry-run, review, commit, recalculate, spot check).
+4. `OfficialResultSheet` component + shared column model; wire broadsheet, transcript, archive.
+5. Match the PDF/DOCX exports to the same layout.
+6. Column editor (courses + display columns) with the scoped approval chain and audit entries.
+7. Verify against the uploaded Business Education 200L sheet: same headers, same groupings, same totals; and against each workbook's own computed result sheets.
