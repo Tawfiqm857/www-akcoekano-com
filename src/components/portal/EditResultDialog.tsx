@@ -48,7 +48,10 @@ export function EditResultDialog({ row, onSaved }: { row: EditableRow; onSaved?:
 
   const parts = [num(ca1), num(ca2), num(ca3), num(ca4)];
   const hasParts = parts.some((p) => p !== null);
-  const caTotal = hasParts ? parts.reduce((s, p) => s + (p ?? 0), 0) : num(ca);
+  const caTotal: number | null = hasParts
+    ? parts.reduce<number>((sum, p) => sum + (p ?? 0), 0)
+    : num(ca);
+
   const examNum = num(exam);
 
   const mutation = useMutation({
