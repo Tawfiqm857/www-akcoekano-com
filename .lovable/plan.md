@@ -12,18 +12,29 @@ Four pieces of work: finish importing the results that are still missing, adopt 
 - There is still no Educational Guidance and Counselling department — its 272 students sit under Educational Psychology.
 - All 13 source workbooks are still available, so nothing needs re-uploading from your side.
 
-## 1. Load every outstanding workbook
+## 1. Load every outstanding workbook — about 41,000 new results
 
-Order, one file at a time, dry-run then commit, with the validation report reviewed before each commit:
+I re-parsed all 15 workbooks directly (score matrices only, counting a result wherever a TOTAL cell is filled):
 
-| Workbook | Session |
-| --- | --- |
-| EGC contact one (2025/2026) and EGC complete (2024/2025) | 2025/2026, 2024/2025 |
-| Computer Science level 3, 1st + 2nd semester | 2024/2025 |
-| Arabic: 2022/2023, 2024/2025 (x2) and level 400 | both |
-| English 2022/2023 | 2022/2023 (register only — every score cell is blank) |
-| BSM department result (import once; the two files are byte-identical) | 2024/2025 |
-| Sociology + BSM graduation lists | graduation-list flow, not the result importer |
+| Workbook | Score sheets | Students | Results |
+| --- | --- | --- | --- |
+| EGC complete 2024/2025 | 6 | 275 | 11,178 |
+| Computer Science level 3, 1st + 2nd | 5 | 253 | 9,485 |
+| Arabic complete 2024/2025 | 5 | 100 | 7,069 |
+| Arabic level 400 2024/2025 (same counts — check for duplicate) | 5 | 100 | 7,069 |
+| Arabic department 2022/2023 | 6 | 54 | 4,004 |
+| English 2022/2023 | 5 | 60 | 3,351 |
+| Arabic department 2024/2025 | 6 | 41 | 2,992 |
+| EGC contact one 2025/2026 | 3 | 186 | 2,224 |
+| BSM 2024/2025 (`_new` and `_new_1` are identical — import once) | 4 | 40 | 1,114 |
+| Hausa DE 2022/2023 — already imported | 5 | 125 | 5,682 |
+| Islamic Studies DE 2022/2023 — already imported | 5 | 62 | 2,419 |
+| Sociology + BSM graduation lists | 0 | — | CGPA/class only |
+
+- **57,701 result rows across 1,187 distinct matric numbers in total**; removing the already-imported Hausa and Islamic Studies files, the duplicate BSM copy and the suspected duplicate Arabic level-400 file leaves roughly **41,400 new results to load**, against the 9,150 rows currently in the database.
+- English 2022/2023 needs a second look: its register is full but earlier inspection showed blank CA/EXAM cells with "-" totals, so its 3,351 count may be computed-sheet figures rather than raw scores. The dry-run will settle it before anything is written.
+- Each file is imported one at a time: dry-run, review the validation report, commit, recalculate, spot check.
+
 
 Rules for the whole import:
 
