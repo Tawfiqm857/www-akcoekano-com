@@ -48,6 +48,9 @@ const TEMPLATE_HEADER = [
 function BulkResultsPage() {
   const ctxFn = useServerFn(getImportContext);
   const runFn = useServerFn(runBulkResultImport);
+  const validateFn = useServerFn(validateImportRows);
+  const resolveFn = useServerFn(resolveStudentsForRecompute);
+  const recomputeFn = useServerFn(recomputeGpaBatch);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const { data: ctx } = useQuery({ queryKey: ["bulk-import", "context"], queryFn: () => ctxFn() });
@@ -60,6 +63,8 @@ function BulkResultsPage() {
   const [fileName, setFileName] = useState<string | null>(null);
   const [preview, setPreview] = useState<ImportReport | null>(null);
   const [committed, setCommitted] = useState<ImportReport | null>(null);
+  const [validation, setValidation] = useState<ValidationReport | null>(null);
+  const [recompute, setRecompute] = useState<{ done: number; total: number; running: boolean } | null>(null);
 
   const dryRun = useMutation({
     mutationFn: () => runFn({ data: { session_name: sessionName, publish, dry_run: true, rows } }),
@@ -69,9 +74,39 @@ function BulkResultsPage() {
 
   const commit = useMutation({
     mutationFn: () => runFn({ data: { session_name: sessionName, publish, dry_run: false, rows } }),
-    onSuccess: (r) => { setCommitted(r); toast.success(`Imported ${r.results_created + r.results_updated} results`); },
+    onSuccess: (r) => {
+      setCommitted(r);
+      toast.success(`Imported ${r.results_created + r.results_updated} results`);
+      void runRecompute();
+    },
     onError: (e: Error) => toast.error(e.message),
   });
+
+  const validate = useMutation({
+    mutationFn: () => validateFn({ data: { rows } }),
+    onSuccess: (r) => { setValidation(r); toast.success("Validation report ready"); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  /** Chunked GPA/CGPA recalculation for every student touched by the upload. */
+  async function runRecompute() {
+    try {
+      const matrics = Array.from(new Set(rows.map((r) => r.matric_number)));
+      const { ids } = await resolveFn({ data: { matric_numbers: matrics } });
+      if (ids.length === 0) return;
+      setRecompute({ done: 0, total: ids.length, running: true });
+      for (let i = 0; i < ids.length; i += 40) {
+        const batch = ids.slice(i, i + 40);
+        await recomputeFn({ data: { student_ids: batch } });
+        setRecompute({ done: Math.min(i + batch.length, ids.length), total: ids.length, running: true });
+      }
+      setRecompute((s) => (s ? { ...s, running: false } : s));
+      toast.success(`GPA and CGPA recalculated for ${ids.length.toLocaleString()} students`);
+    } catch (e) {
+      setRecompute((s) => (s ? { ...s, running: false } : s));
+      toast.error((e as Error).message);
+    }
+  }
 
   const ready = sessionName.trim().length > 0 && rows.length > 0;
 
@@ -86,10 +121,32 @@ function BulkResultsPage() {
       const errs: string[] = [];
       const warns: string[] = [];
       for (const t of tables) {
+        const tag = (m: string) => (tables.length > 1 ? `${t.name}: ${m}` : m);
+
+        if (looksLikeMatrix(t.table)) {
+          // Official AKCOE / FUDMA wide layout: course codes across the top,
+          // one CA / EXAM / TOTAL triplet per course. Scores kept verbatim.
+          const { rows: parsed, warnings } = parseMatrixTable(t.table, t.name);
+          if (parsed.length === 0) continue;
+          all.push(
+            ...parsed.map<ImportRow>((r) => ({
+              matric_number: r.matric_number,
+              course_code: r.course_code,
+              credit_units: r.credit_units,
+              contact_no: r.contact_no,
+              ca: r.ca,
+              ca1: r.ca,
+              exam: r.exam,
+              status_code: r.status_code,
+            })),
+          );
+          warns.push(...warnings.map(tag));
+          continue;
+        }
+
         const { rows: parsed, errors, warnings } = parseSheet(t.table);
         if (parsed.length === 0 && tables.length > 1) continue; // skip non-score sheets
         all.push(...parsed);
-        const tag = (m: string) => (tables.length > 1 ? `${t.name}: ${m}` : m);
         errs.push(...errors.map(tag));
         warns.push(...warnings.map(tag));
       }
@@ -99,6 +156,8 @@ function BulkResultsPage() {
       setFileName(file.name);
       setPreview(null);
       setCommitted(null);
+      setValidation(null);
+      setRecompute(null);
       if (all.length) {
         toast.success(`${all.length} rows read from ${file.name}`);
         if (warns.length) {
@@ -118,11 +177,12 @@ function BulkResultsPage() {
       "akcoe-result-upload-template.csv",
       toCsv([
         TEMPLATE_HEADER,
-        ["FUDMA/AKCOE/22/SOC/0211", "SOC211", "Introduction to Sociology", 2, "subject_major", 1, 62, "", "", "OK"],
-        ["FUDMA/AKCOE/22/SOC/0232", "SOC211", "Introduction to Sociology", 2, "subject_major", 1, "", 30, 45, "OK"],
+        ["FUDMA/AKCOE/22/SOC/0211", "SOC211", "Introduction to Sociology", 2, "subject_major", 1, 62, "", "", "", "", "", "", "OK"],
+        ["FUDMA/AKCOE/22/SOC/0232", "SOC211", "Introduction to Sociology", 2, "subject_major", 1, "", "", 10, 10, 5, 5, 45, "OK"],
       ])
     );
   }
+
 
   const sample = useMemo(() => rows.slice(0, 12), [rows]);
 
