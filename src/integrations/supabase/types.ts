@@ -1818,7 +1818,6 @@ export type Database = {
         Args: { _dry_run?: boolean; _payload: Json }
         Returns: Json
       }
-      admin_bulk_import_results_authz_note: { Args: never; Returns: undefined }
       admin_ensure_students: {
         Args: { _dry_run?: boolean; _payload: Json }
         Returns: Json
@@ -1886,6 +1885,10 @@ export type Database = {
       recompute_student_cgpa: {
         Args: { _student_id: string }
         Returns: undefined
+      }
+      svc_bulk_import_results: {
+        Args: { _dry_run?: boolean; _payload: Json }
+        Returns: Json
       }
     }
     Enums: {
