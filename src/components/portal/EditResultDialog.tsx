@@ -29,6 +29,11 @@ const STATUSES = [
 export function EditResultDialog({ row, onSaved }: { row: EditableRow; onSaved?: () => void }) {
   const save = useServerFn(updateResultScores);
   const [open, setOpen] = useState(false);
+  const r = row as EditableRow & { ca1?: number | null; ca2?: number | null; ca3?: number | null; ca4?: number | null };
+  const [ca1, setCa1] = useState(r.ca1?.toString() ?? "");
+  const [ca2, setCa2] = useState(r.ca2?.toString() ?? "");
+  const [ca3, setCa3] = useState(r.ca3?.toString() ?? "");
+  const [ca4, setCa4] = useState(r.ca4?.toString() ?? "");
   const [ca, setCa] = useState(row.ca_score?.toString() ?? "");
   const [exam, setExam] = useState(row.exam_score?.toString() ?? "");
   const [statusCode, setStatusCode] = useState(row.status_code || "OK");
@@ -41,30 +46,36 @@ export function EditResultDialog({ row, onSaved }: { row: EditableRow; onSaved?:
     return Number.isFinite(n) ? n : null;
   };
 
+  const parts = [num(ca1), num(ca2), num(ca3), num(ca4)];
+  const hasParts = parts.some((p) => p !== null);
+  const caTotal = hasParts ? parts.reduce((s, p) => s + (p ?? 0), 0) : num(ca);
+  const examNum = num(exam);
+
   const mutation = useMutation({
     mutationFn: () =>
       save({
         data: {
           result_id: row.id,
-          ca_score: num(ca),
-          exam_score: num(exam),
+          ca_score: caTotal,
+          ca1: parts[0],
+          ca2: parts[1],
+          ca3: parts[2],
+          ca4: parts[3],
+          exam_score: examNum,
           status_code: statusCode as "OK" | "ABS" | "INC" | "WH",
           note: note.trim() || undefined,
         },
       }),
-    onSuccess: (r) => {
-      toast.success(`Result updated — total ${r.total_score}`);
+    onSuccess: (res) => {
+      toast.success(`Result updated — total ${res.total_score}`);
       setOpen(false);
       onSaved?.();
     },
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const caNum = num(ca);
-  const examNum = num(exam);
-  const invalid =
-    (caNum !== null && (caNum < 0 || caNum > 40)) ||
-    (examNum !== null && (examNum < 0 || examNum > 60));
+  const outOfRange = [...parts, caTotal, examNum].some((v) => v !== null && (v < 0 || v > 100));
+  const invalid = outOfRange || (caTotal ?? 0) + (examNum ?? 0) > 100;
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -81,16 +92,40 @@ export function EditResultDialog({ row, onSaved }: { row: EditableRow; onSaved?:
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="ca">CA score (max 40)</Label>
-            <Input id="ca" inputMode="decimal" value={ca} onChange={(e) => setCa(e.target.value)} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="exam">Exam score (max 60)</Label>
-            <Input id="exam" inputMode="decimal" value={exam} onChange={(e) => setExam(e.target.value)} />
+        <div className="grid gap-4 sm:grid-cols-4">
+          {([["CA1", ca1, setCa1], ["CA2", ca2, setCa2], ["CA3", ca3, setCa3], ["CA4", ca4, setCa4]] as const).map(
+            ([label, value, setter]) => (
+              <div key={label} className="space-y-2">
+                <Label htmlFor={label}>{label}</Label>
+                <Input
+                  id={label}
+                  inputMode="decimal"
+                  value={value}
+                  onChange={(e) => setter(e.target.value)}
+                />
+              </div>
+            ),
+          )}
+
+          <div className="space-y-2 sm:col-span-2">
+            <Label htmlFor="ca">CA total</Label>
+            <Input
+              id="ca"
+              inputMode="decimal"
+              value={hasParts ? String(caTotal ?? "") : ca}
+              disabled={hasParts}
+              onChange={(e) => setCa(e.target.value)}
+            />
+            <p className="text-xs text-muted-foreground">
+              {hasParts ? "Sum of CA1–CA4" : "Used as recorded when no components are entered"}
+            </p>
           </div>
           <div className="space-y-2 sm:col-span-2">
+            <Label htmlFor="exam">Exam score</Label>
+            <Input id="exam" inputMode="decimal" value={exam} onChange={(e) => setExam(e.target.value)} />
+            <p className="text-xs text-muted-foreground">CA total + exam must not exceed 100</p>
+          </div>
+          <div className="space-y-2 sm:col-span-4">
             <Label>Status</Label>
             <Select value={statusCode} onValueChange={setStatusCode}>
               <SelectTrigger><SelectValue /></SelectTrigger>
@@ -99,11 +134,12 @@ export function EditResultDialog({ row, onSaved }: { row: EditableRow; onSaved?:
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-2 sm:col-span-2">
+          <div className="space-y-2 sm:col-span-4">
             <Label htmlFor="note">Reason for correction (optional)</Label>
             <Textarea id="note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
           </div>
         </div>
+
 
         <p className="text-xs text-muted-foreground">
           Grade, grade point, semester GPA and CGPA are recomputed automatically, and the change is recorded
