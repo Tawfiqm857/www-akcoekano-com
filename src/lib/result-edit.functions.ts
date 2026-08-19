@@ -46,22 +46,35 @@ export const updateResultScores = createServerFn({ method: "POST" })
     if (findErr) throw new Error(findErr.message);
     if (!existing) throw new Error("Result record not found");
 
-    const total =
-      data.status_code === "OK"
-        ? (data.ca_score ?? 0) + (data.exam_score ?? 0)
-        : 0;
+    const components = [data.ca1, data.ca2, data.ca3, data.ca4];
+    const hasComponents = components.some((c) => c !== null && c !== undefined);
+    // When components are supplied the CA total is their sum (kept in step by
+    // the database trigger as well); otherwise the CA total is used verbatim.
+    const caTotal = hasComponents
+      ? components.reduce<number>((sum, c) => sum + (c ?? 0), 0)
+      : data.ca_score;
+
+    if ((caTotal ?? 0) + (data.exam_score ?? 0) > 100) {
+      throw new Error("CA and exam scores cannot add up to more than 100");
+    }
+
+    const total = data.status_code === "OK" ? (caTotal ?? 0) + (data.exam_score ?? 0) : 0;
 
     const { error } = await supabase
       .from("results")
       .update({
-        ca_score: data.ca_score,
+        ca_score: caTotal,
+        ca1: data.ca1 ?? null,
+        ca2: data.ca2 ?? null,
+        ca3: data.ca3 ?? null,
+        ca4: data.ca4 ?? null,
         exam_score: data.exam_score,
-        total_score: total,
         status_code: data.status_code,
         correction_reason: data.note ?? null,
       } as never)
       .eq("id", data.result_id);
     if (error) throw new Error(error.message);
+
 
     // Recompute the affected student's semester GPA and cumulative CGPA.
     const { data: offering } = await supabase
