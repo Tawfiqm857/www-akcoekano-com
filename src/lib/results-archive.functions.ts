@@ -16,6 +16,10 @@ const FULL_ACCESS = ["super_admin", "ict_admin", "registry"] as const;
 export type ArchiveRow = {
   id: string;
   ca_score: number | null;
+  ca1: number | null;
+  ca2: number | null;
+  ca3: number | null;
+  ca4: number | null;
   exam_score: number | null;
   total_score: number | null;
   grade: string | null;
@@ -88,7 +92,7 @@ async function resolveScopedOfferingIds(admin: any, userId: string): Promise<str
 }
 
 const SELECT = `
-  id, ca_score, exam_score, total_score, grade, grade_point, status, status_code,
+  id, ca_score, ca1, ca2, ca3, ca4, exam_score, total_score, grade, grade_point, status, status_code,
   student_id, offering_id,
   offering:course_offerings!inner(
     id,
@@ -173,6 +177,10 @@ export const getResultsArchive = createServerFn({ method: "GET" })
       return {
         id: r.id,
         ca_score: r.ca_score,
+        ca1: r.ca1 ?? null,
+        ca2: r.ca2 ?? null,
+        ca3: r.ca3 ?? null,
+        ca4: r.ca4 ?? null,
         exam_score: r.exam_score,
         total_score: r.total_score,
         grade: r.grade,
