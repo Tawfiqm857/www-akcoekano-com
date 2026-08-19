@@ -32,7 +32,8 @@ import {
   type ResultExportRow,
 } from "@/lib/bulk-export";
 import { toast } from "sonner";
-import { Search, Download, Printer, Layers, Building2, GraduationCap, FileDown, Loader2 } from "lucide-react";
+import { OfficialResultSheetGroup } from "@/components/portal/OfficialResultSheet";
+import { Search, Download, Printer, Layers, Building2, GraduationCap, FileDown, Loader2, FileSpreadsheet } from "lucide-react";
 
 
 export const Route = createFileRoute("/_authenticated/results-archive")({
