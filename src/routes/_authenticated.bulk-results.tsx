@@ -338,10 +338,17 @@ function BulkResultsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="font-serif">2 · Preview, then commit</CardTitle>
-          <CardDescription>The preview reports every problem row without saving anything.</CardDescription>
+          <CardTitle className="font-serif">2 · Validate, preview, then commit</CardTitle>
+          <CardDescription>
+            The validation report shows mapping issues, missing fields, duplicates and row counts by
+            department, programme and level. Nothing is saved until you commit.
+          </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-3">
+          <Button variant="outline" onClick={() => validate.mutate()} disabled={rows.length === 0 || validate.isPending}>
+            {validate.isPending ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Info className="mr-2 size-4" />}
+            Validation report
+          </Button>
           <Button onClick={() => dryRun.mutate()} disabled={!ready || dryRun.isPending}>
             {dryRun.isPending ? <Loader2 className="mr-2 size-4 animate-spin" /> : <FileSpreadsheet className="mr-2 size-4" />}
             Preview import
@@ -354,14 +361,128 @@ function BulkResultsPage() {
             {commit.isPending ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Play className="mr-2 size-4" />}
             Commit import
           </Button>
+          <Button
+            variant="ghost"
+            onClick={() => void runRecompute()}
+            disabled={rows.length === 0 || Boolean(recompute?.running)}
+          >
+            <RefreshCw className={`mr-2 size-4 ${recompute?.running ? "animate-spin" : ""}`} />
+            Recalculate GPA / CGPA
+          </Button>
         </CardContent>
       </Card>
 
+      {recompute ? (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">
+              {recompute.running ? "Recalculating GPA and CGPA…" : "GPA and CGPA up to date"}
+            </CardTitle>
+            <CardDescription>
+              {recompute.done.toLocaleString()} of {recompute.total.toLocaleString()} students processed
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Progress value={recompute.total ? (recompute.done / recompute.total) * 100 : 0} />
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {validation ? <ValidationCard report={validation} /> : null}
       {preview && !committed ? <Report title="Preview (nothing saved)" report={preview} /> : null}
       {committed ? <Report title="Import complete" report={committed} done /> : null}
     </div>
   );
 }
+
+function ValidationCard({ report }: { report: ValidationReport }) {
+  const group = (title: string, rows: { name: string; students: number; rows: number }[]) => (
+    <div className="space-y-2">
+      <div className="text-sm font-medium">{title}</div>
+      <div className="overflow-hidden rounded-md border">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{title}</TableHead>
+              <TableHead className="text-right">Students</TableHead>
+              <TableHead className="text-right">Rows</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.slice(0, 25).map((r) => (
+              <TableRow key={r.name}>
+                <TableCell>{r.name}</TableCell>
+                <TableCell className="text-right">{r.students.toLocaleString()}</TableCell>
+                <TableCell className="text-right">{r.rows.toLocaleString()}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  );
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Info className="size-4" /> Import validation report
+        </CardTitle>
+        <CardDescription>Review this before committing — nothing here changes any record.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-5">
+        <div className="flex flex-wrap gap-2">
+          <Badge variant="secondary">{report.total_rows.toLocaleString()} rows</Badge>
+          <Badge variant="outline">{report.matched_rows.toLocaleString()} matched to a student</Badge>
+          <Badge variant={report.unmatched_rows ? "destructive" : "outline"}>
+            {report.unmatched_rows.toLocaleString()} unmatched
+          </Badge>
+          <Badge variant="outline">{report.students_matched.toLocaleString()} distinct students</Badge>
+          <Badge variant={report.duplicate_rows.length ? "destructive" : "outline"}>
+            {report.duplicate_rows.length} duplicate entries
+          </Badge>
+        </div>
+
+        {report.missing_fields.length ? (
+          <div className="flex flex-wrap gap-2">
+            {report.missing_fields.map((f) => (
+              <Badge key={f.field} variant="secondary">
+                {f.field.replace(/_/g, " ")}: {f.rows.toLocaleString()} rows blank
+              </Badge>
+            ))}
+          </div>
+        ) : null}
+
+        {report.unknown_matrics.length ? (
+          <Alert variant="destructive">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>{report.unknown_matrics.length} matric numbers have no student record</AlertTitle>
+            <AlertDescription className="max-h-32 overflow-y-auto font-mono text-xs">
+              {report.unknown_matrics.join(", ")}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        <div className="grid gap-5 lg:grid-cols-3">
+          {group("Department", report.by_department)}
+          {group("Programme", report.by_programme)}
+          {group("Level", report.by_level)}
+        </div>
+
+        {report.courses.some((c) => !c.known) ? (
+          <Alert>
+            <Info className="h-4 w-4" />
+            <AlertTitle>New courses will be created</AlertTitle>
+            <AlertDescription className="text-xs">
+              {report.courses.filter((c) => !c.known).map((c) => `${c.code} (${c.rows})`).join(", ")}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+      </CardContent>
+    </Card>
+  );
+}
+
 
 function Report({ title, report, done }: { title: string; report: ImportReport; done?: boolean }) {
   return (
