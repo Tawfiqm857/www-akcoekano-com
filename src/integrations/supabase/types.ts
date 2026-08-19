@@ -1420,6 +1420,178 @@ export type Database = {
           },
         ]
       }
+      sheet_change_requests: {
+        Row: {
+          applied_at: string | null
+          created_at: string
+          dean_approved_at: string | null
+          dean_approved_by: string | null
+          department_id: string | null
+          hod_approved_at: string | null
+          hod_approved_by: string | null
+          id: string
+          kind: Database["public"]["Enums"]["sheet_change_kind"]
+          level_id: string | null
+          offering_id: string | null
+          payload: Json
+          reason: string | null
+          registry_approved_at: string | null
+          registry_approved_by: string | null
+          rejected_at: string | null
+          rejected_by: string | null
+          rejection_reason: string | null
+          requested_by: string
+          result_id: string | null
+          semester_id: string | null
+          stage: Database["public"]["Enums"]["sheet_change_stage"]
+          updated_at: string
+        }
+        Insert: {
+          applied_at?: string | null
+          created_at?: string
+          dean_approved_at?: string | null
+          dean_approved_by?: string | null
+          department_id?: string | null
+          hod_approved_at?: string | null
+          hod_approved_by?: string | null
+          id?: string
+          kind: Database["public"]["Enums"]["sheet_change_kind"]
+          level_id?: string | null
+          offering_id?: string | null
+          payload?: Json
+          reason?: string | null
+          registry_approved_at?: string | null
+          registry_approved_by?: string | null
+          rejected_at?: string | null
+          rejected_by?: string | null
+          rejection_reason?: string | null
+          requested_by: string
+          result_id?: string | null
+          semester_id?: string | null
+          stage?: Database["public"]["Enums"]["sheet_change_stage"]
+          updated_at?: string
+        }
+        Update: {
+          applied_at?: string | null
+          created_at?: string
+          dean_approved_at?: string | null
+          dean_approved_by?: string | null
+          department_id?: string | null
+          hod_approved_at?: string | null
+          hod_approved_by?: string | null
+          id?: string
+          kind?: Database["public"]["Enums"]["sheet_change_kind"]
+          level_id?: string | null
+          offering_id?: string | null
+          payload?: Json
+          reason?: string | null
+          registry_approved_at?: string | null
+          registry_approved_by?: string | null
+          rejected_at?: string | null
+          rejected_by?: string | null
+          rejection_reason?: string | null
+          requested_by?: string
+          result_id?: string | null
+          semester_id?: string | null
+          stage?: Database["public"]["Enums"]["sheet_change_stage"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sheet_change_requests_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sheet_change_requests_level_id_fkey"
+            columns: ["level_id"]
+            isOneToOne: false
+            referencedRelation: "levels"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sheet_change_requests_offering_id_fkey"
+            columns: ["offering_id"]
+            isOneToOne: false
+            referencedRelation: "course_offerings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sheet_change_requests_result_id_fkey"
+            columns: ["result_id"]
+            isOneToOne: false
+            referencedRelation: "results"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sheet_change_requests_semester_id_fkey"
+            columns: ["semester_id"]
+            isOneToOne: false
+            referencedRelation: "semesters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sheet_layouts: {
+        Row: {
+          course_order: string[]
+          created_at: string
+          department_id: string
+          id: string
+          level_id: string
+          semester_id: string
+          updated_at: string
+          updated_by: string | null
+          visible_columns: string[]
+        }
+        Insert: {
+          course_order?: string[]
+          created_at?: string
+          department_id: string
+          id?: string
+          level_id: string
+          semester_id: string
+          updated_at?: string
+          updated_by?: string | null
+          visible_columns?: string[]
+        }
+        Update: {
+          course_order?: string[]
+          created_at?: string
+          department_id?: string
+          id?: string
+          level_id?: string
+          semester_id?: string
+          updated_at?: string
+          updated_by?: string | null
+          visible_columns?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sheet_layouts_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sheet_layouts_level_id_fkey"
+            columns: ["level_id"]
+            isOneToOne: false
+            referencedRelation: "levels"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sheet_layouts_semester_id_fkey"
+            columns: ["semester_id"]
+            isOneToOne: false
+            referencedRelation: "semesters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       standing_history: {
         Row: {
           cgpa_at_time: number | null
@@ -1646,6 +1818,10 @@ export type Database = {
         Args: { _dry_run?: boolean; _payload: Json }
         Returns: Json
       }
+      admin_ensure_students: {
+        Args: { _dry_run?: boolean; _payload: Json }
+        Returns: Json
+      }
       admin_import_iss_lvt_2022: {
         Args: { _dry_run?: boolean; _payload: Json }
         Returns: Json
@@ -1710,6 +1886,10 @@ export type Database = {
         Args: { _student_id: string }
         Returns: undefined
       }
+      svc_bulk_import_results: {
+        Args: { _dry_run?: boolean; _payload: Json }
+        Returns: Json
+      }
     }
     Enums: {
       academic_standing: "excellent" | "good" | "probation" | "withdrawn"
@@ -1760,6 +1940,17 @@ export type Database = {
         | "archived"
         | "rejected"
       session_status: "upcoming" | "active" | "archived" | "closed"
+      sheet_change_kind:
+        | "add_course"
+        | "remove_course"
+        | "edit_score"
+        | "remove_result"
+      sheet_change_stage:
+        | "pending_hod"
+        | "pending_dean"
+        | "pending_registry"
+        | "applied"
+        | "rejected"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1940,6 +2131,19 @@ export const Constants = {
         "rejected",
       ],
       session_status: ["upcoming", "active", "archived", "closed"],
+      sheet_change_kind: [
+        "add_course",
+        "remove_course",
+        "edit_score",
+        "remove_result",
+      ],
+      sheet_change_stage: [
+        "pending_hod",
+        "pending_dean",
+        "pending_registry",
+        "applied",
+        "rejected",
+      ],
     },
   },
 } as const
