@@ -5,8 +5,12 @@ import { useServerFn } from "@tanstack/react-start";
 import {
   getImportContext,
   runBulkResultImport,
+  validateImportRows,
+  resolveStudentsForRecompute,
+  recomputeGpaBatch,
   type ImportReport,
   type ImportRow,
+  type ValidationReport,
 } from "@/lib/bulk-results.functions";
 import { PageHeader } from "@/components/portal/PageHeader";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,13 +19,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
+import { Progress } from "@/components/ui/progress";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toCsv, downloadCsv } from "@/lib/csv";
-import { readTabularFile } from "@/lib/sheet-import";
+import { readTabularFile, looksLikeMatrix, parseMatrixTable } from "@/lib/sheet-import";
 
 import { toast } from "sonner";
-import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, Info, Loader2, Play, Upload } from "lucide-react";
+import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, Info, Loader2, Play, RefreshCw, Upload } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/bulk-results")({
   head: () => ({
@@ -36,12 +41,16 @@ export const Route = createFileRoute("/_authenticated/bulk-results")({
 
 const TEMPLATE_HEADER = [
   "matric_number", "course_code", "course_title", "credit_units",
-  "category", "contact_no", "score", "ca", "exam", "status_code",
+  "category", "contact_no", "score", "ca", "ca1", "ca2", "ca3", "ca4", "exam", "status_code",
 ];
+
 
 function BulkResultsPage() {
   const ctxFn = useServerFn(getImportContext);
   const runFn = useServerFn(runBulkResultImport);
+  const validateFn = useServerFn(validateImportRows);
+  const resolveFn = useServerFn(resolveStudentsForRecompute);
+  const recomputeFn = useServerFn(recomputeGpaBatch);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const { data: ctx } = useQuery({ queryKey: ["bulk-import", "context"], queryFn: () => ctxFn() });
@@ -54,6 +63,8 @@ function BulkResultsPage() {
   const [fileName, setFileName] = useState<string | null>(null);
   const [preview, setPreview] = useState<ImportReport | null>(null);
   const [committed, setCommitted] = useState<ImportReport | null>(null);
+  const [validation, setValidation] = useState<ValidationReport | null>(null);
+  const [recompute, setRecompute] = useState<{ done: number; total: number; running: boolean } | null>(null);
 
   const dryRun = useMutation({
     mutationFn: () => runFn({ data: { session_name: sessionName, publish, dry_run: true, rows } }),
@@ -63,9 +74,39 @@ function BulkResultsPage() {
 
   const commit = useMutation({
     mutationFn: () => runFn({ data: { session_name: sessionName, publish, dry_run: false, rows } }),
-    onSuccess: (r) => { setCommitted(r); toast.success(`Imported ${r.results_created + r.results_updated} results`); },
+    onSuccess: (r) => {
+      setCommitted(r);
+      toast.success(`Imported ${r.results_created + r.results_updated} results`);
+      void runRecompute();
+    },
     onError: (e: Error) => toast.error(e.message),
   });
+
+  const validate = useMutation({
+    mutationFn: () => validateFn({ data: { rows } }),
+    onSuccess: (r) => { setValidation(r); toast.success("Validation report ready"); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  /** Chunked GPA/CGPA recalculation for every student touched by the upload. */
+  async function runRecompute() {
+    try {
+      const matrics = Array.from(new Set(rows.map((r) => r.matric_number)));
+      const { ids } = await resolveFn({ data: { matric_numbers: matrics } });
+      if (ids.length === 0) return;
+      setRecompute({ done: 0, total: ids.length, running: true });
+      for (let i = 0; i < ids.length; i += 40) {
+        const batch = ids.slice(i, i + 40);
+        await recomputeFn({ data: { student_ids: batch } });
+        setRecompute({ done: Math.min(i + batch.length, ids.length), total: ids.length, running: true });
+      }
+      setRecompute((s) => (s ? { ...s, running: false } : s));
+      toast.success(`GPA and CGPA recalculated for ${ids.length.toLocaleString()} students`);
+    } catch (e) {
+      setRecompute((s) => (s ? { ...s, running: false } : s));
+      toast.error((e as Error).message);
+    }
+  }
 
   const ready = sessionName.trim().length > 0 && rows.length > 0;
 
@@ -80,10 +121,32 @@ function BulkResultsPage() {
       const errs: string[] = [];
       const warns: string[] = [];
       for (const t of tables) {
+        const tag = (m: string) => (tables.length > 1 ? `${t.name}: ${m}` : m);
+
+        if (looksLikeMatrix(t.table)) {
+          // Official AKCOE / FUDMA wide layout: course codes across the top,
+          // one CA / EXAM / TOTAL triplet per course. Scores kept verbatim.
+          const { rows: parsed, warnings } = parseMatrixTable(t.table, t.name);
+          if (parsed.length === 0) continue;
+          all.push(
+            ...parsed.map<ImportRow>((r) => ({
+              matric_number: r.matric_number,
+              course_code: r.course_code,
+              credit_units: r.credit_units,
+              contact_no: r.contact_no,
+              ca: r.ca,
+              ca1: r.ca,
+              exam: r.exam,
+              status_code: r.status_code,
+            })),
+          );
+          warns.push(...warnings.map(tag));
+          continue;
+        }
+
         const { rows: parsed, errors, warnings } = parseSheet(t.table);
         if (parsed.length === 0 && tables.length > 1) continue; // skip non-score sheets
         all.push(...parsed);
-        const tag = (m: string) => (tables.length > 1 ? `${t.name}: ${m}` : m);
         errs.push(...errors.map(tag));
         warns.push(...warnings.map(tag));
       }
@@ -93,6 +156,8 @@ function BulkResultsPage() {
       setFileName(file.name);
       setPreview(null);
       setCommitted(null);
+      setValidation(null);
+      setRecompute(null);
       if (all.length) {
         toast.success(`${all.length} rows read from ${file.name}`);
         if (warns.length) {
@@ -112,11 +177,12 @@ function BulkResultsPage() {
       "akcoe-result-upload-template.csv",
       toCsv([
         TEMPLATE_HEADER,
-        ["FUDMA/AKCOE/22/SOC/0211", "SOC211", "Introduction to Sociology", 2, "subject_major", 1, 62, "", "", "OK"],
-        ["FUDMA/AKCOE/22/SOC/0232", "SOC211", "Introduction to Sociology", 2, "subject_major", 1, "", 30, 45, "OK"],
+        ["FUDMA/AKCOE/22/SOC/0211", "SOC211", "Introduction to Sociology", 2, "subject_major", 1, 62, "", "", "", "", "", "", "OK"],
+        ["FUDMA/AKCOE/22/SOC/0232", "SOC211", "Introduction to Sociology", 2, "subject_major", 1, "", "", 10, 10, 5, 5, 45, "OK"],
       ])
     );
   }
+
 
   const sample = useMemo(() => rows.slice(0, 12), [rows]);
 
@@ -138,10 +204,11 @@ function BulkResultsPage() {
         <AlertDescription className="text-sm">
           Students are matched by <strong>matric number</strong> — the student record must already exist.
           Courses are matched by <strong>course code</strong> within that student's department and created
-          automatically if new. Give either a single <code>score</code> (0–100, split into CA/Exam behind
-          the scenes) or explicit <code>ca</code> (≤40) and <code>exam</code> (≤60). Use{" "}
-          <code>contact_no</code> for the semester/contact number and <code>status_code</code> for
-          OK / ABS / INC / WH.
+          automatically if new. Official AKCOE / FUDMA score sheets (course codes across the top with
+          CA / EXAM / TOTAL under each) are read directly, and every score is stored exactly as written —
+          nothing is scaled, split or rounded. You may also supply <code>ca1</code>–<code>ca4</code>
+          components, a single <code>ca</code> total, an <code>exam</code> score, <code>contact_no</code>
+          for the contact/semester and <code>status_code</code> for OK / ABS / INC / WH.
         </AlertDescription>
       </Alert>
 
@@ -272,10 +339,17 @@ function BulkResultsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="font-serif">2 · Preview, then commit</CardTitle>
-          <CardDescription>The preview reports every problem row without saving anything.</CardDescription>
+          <CardTitle className="font-serif">2 · Validate, preview, then commit</CardTitle>
+          <CardDescription>
+            The validation report shows mapping issues, missing fields, duplicates and row counts by
+            department, programme and level. Nothing is saved until you commit.
+          </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-3">
+          <Button variant="outline" onClick={() => validate.mutate()} disabled={rows.length === 0 || validate.isPending}>
+            {validate.isPending ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Info className="mr-2 size-4" />}
+            Validation report
+          </Button>
           <Button onClick={() => dryRun.mutate()} disabled={!ready || dryRun.isPending}>
             {dryRun.isPending ? <Loader2 className="mr-2 size-4 animate-spin" /> : <FileSpreadsheet className="mr-2 size-4" />}
             Preview import
@@ -288,14 +362,128 @@ function BulkResultsPage() {
             {commit.isPending ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Play className="mr-2 size-4" />}
             Commit import
           </Button>
+          <Button
+            variant="ghost"
+            onClick={() => void runRecompute()}
+            disabled={rows.length === 0 || Boolean(recompute?.running)}
+          >
+            <RefreshCw className={`mr-2 size-4 ${recompute?.running ? "animate-spin" : ""}`} />
+            Recalculate GPA / CGPA
+          </Button>
         </CardContent>
       </Card>
 
+      {recompute ? (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">
+              {recompute.running ? "Recalculating GPA and CGPA…" : "GPA and CGPA up to date"}
+            </CardTitle>
+            <CardDescription>
+              {recompute.done.toLocaleString()} of {recompute.total.toLocaleString()} students processed
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Progress value={recompute.total ? (recompute.done / recompute.total) * 100 : 0} />
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {validation ? <ValidationCard report={validation} /> : null}
       {preview && !committed ? <Report title="Preview (nothing saved)" report={preview} /> : null}
       {committed ? <Report title="Import complete" report={committed} done /> : null}
     </div>
   );
 }
+
+function ValidationCard({ report }: { report: ValidationReport }) {
+  const group = (title: string, rows: { name: string; students: number; rows: number }[]) => (
+    <div className="space-y-2">
+      <div className="text-sm font-medium">{title}</div>
+      <div className="overflow-hidden rounded-md border">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{title}</TableHead>
+              <TableHead className="text-right">Students</TableHead>
+              <TableHead className="text-right">Rows</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.slice(0, 25).map((r) => (
+              <TableRow key={r.name}>
+                <TableCell>{r.name}</TableCell>
+                <TableCell className="text-right">{r.students.toLocaleString()}</TableCell>
+                <TableCell className="text-right">{r.rows.toLocaleString()}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  );
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Info className="size-4" /> Import validation report
+        </CardTitle>
+        <CardDescription>Review this before committing — nothing here changes any record.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-5">
+        <div className="flex flex-wrap gap-2">
+          <Badge variant="secondary">{report.total_rows.toLocaleString()} rows</Badge>
+          <Badge variant="outline">{report.matched_rows.toLocaleString()} matched to a student</Badge>
+          <Badge variant={report.unmatched_rows ? "destructive" : "outline"}>
+            {report.unmatched_rows.toLocaleString()} unmatched
+          </Badge>
+          <Badge variant="outline">{report.students_matched.toLocaleString()} distinct students</Badge>
+          <Badge variant={report.duplicate_rows.length ? "destructive" : "outline"}>
+            {report.duplicate_rows.length} duplicate entries
+          </Badge>
+        </div>
+
+        {report.missing_fields.length ? (
+          <div className="flex flex-wrap gap-2">
+            {report.missing_fields.map((f) => (
+              <Badge key={f.field} variant="secondary">
+                {f.field.replace(/_/g, " ")}: {f.rows.toLocaleString()} rows blank
+              </Badge>
+            ))}
+          </div>
+        ) : null}
+
+        {report.unknown_matrics.length ? (
+          <Alert variant="destructive">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>{report.unknown_matrics.length} matric numbers have no student record</AlertTitle>
+            <AlertDescription className="max-h-32 overflow-y-auto font-mono text-xs">
+              {report.unknown_matrics.join(", ")}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        <div className="grid gap-5 lg:grid-cols-3">
+          {group("Department", report.by_department)}
+          {group("Programme", report.by_programme)}
+          {group("Level", report.by_level)}
+        </div>
+
+        {report.courses.some((c) => !c.known) ? (
+          <Alert>
+            <Info className="h-4 w-4" />
+            <AlertTitle>New courses will be created</AlertTitle>
+            <AlertDescription className="text-xs">
+              {report.courses.filter((c) => !c.known).map((c) => `${c.code} (${c.rows})`).join(", ")}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+      </CardContent>
+    </Card>
+  );
+}
+
 
 function Report({ title, report, done }: { title: string; report: ImportReport; done?: boolean }) {
   return (

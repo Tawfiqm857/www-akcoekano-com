@@ -1252,6 +1252,10 @@ export type Database = {
       results: {
         Row: {
           ca_score: number | null
+          ca1: number | null
+          ca2: number | null
+          ca3: number | null
+          ca4: number | null
           correction_reason: string | null
           correction_requested: boolean
           created_at: string
@@ -1280,6 +1284,10 @@ export type Database = {
         }
         Insert: {
           ca_score?: number | null
+          ca1?: number | null
+          ca2?: number | null
+          ca3?: number | null
+          ca4?: number | null
           correction_reason?: string | null
           correction_requested?: boolean
           created_at?: string
@@ -1308,6 +1316,10 @@ export type Database = {
         }
         Update: {
           ca_score?: number | null
+          ca1?: number | null
+          ca2?: number | null
+          ca3?: number | null
+          ca4?: number | null
           correction_reason?: string | null
           correction_requested?: boolean
           created_at?: string
