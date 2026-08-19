@@ -19,7 +19,8 @@ S/N | NAME       | BED211 BED212 GSE201 ... | EDU301 ...  | TCR TCE TGP GPA | TC
     |            | 56 C   44 D   61 B       | 48 D        | 12  12  38  3.17 | ...
 ```
 
-- Course codes always across the top with the credit unit under each code; a course column stays visible even when a cell is blank (ABS/INC/WH shown in place of the score).
+- The course-code columns are the real codes for that department/level/semester, read from the sheet being viewed — exactly as they appear on the uploaded official sheet. `BED211 BED212 GSE201 …` above is only an illustration of the position; no sample or placeholder codes are ever rendered.
+- Course codes always across the top with the credit unit under each code; a course column stays visible even when a cell is blank (ABS/INC/WH shown in place of the score), and the column order follows the official sheet order (semester courses in catalogue order, then carry-overs).
 - Score cell shows the total and its grade; CA1–CA4 and Exam are shown in the expanded per-student view and in the detailed export, so no data is lost.
 - Courses split into "Semester courses" and "Carry over" groups (a carry-over is a course whose level/semester precedes the sheet's own).
 - Current / Previous / Cumulative blocks each carry TCR, TCE, TGP and GPA (CGPA for cumulative), plus a Remarks column (PASS / PROBATION / WITHDRAWN / REFERRED).
