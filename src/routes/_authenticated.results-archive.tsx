@@ -32,7 +32,8 @@ import {
   type ResultExportRow,
 } from "@/lib/bulk-export";
 import { toast } from "sonner";
-import { Search, Download, Printer, Layers, Building2, GraduationCap, FileDown, Loader2 } from "lucide-react";
+import { OfficialResultSheetGroup } from "@/components/portal/OfficialResultSheet";
+import { Search, Download, Printer, Layers, Building2, GraduationCap, FileDown, Loader2, FileSpreadsheet } from "lucide-react";
 
 
 export const Route = createFileRoute("/_authenticated/results-archive")({
@@ -102,17 +103,18 @@ function ResultsArchivePage() {
   const grouped = useMemo(() => groupRows(filtered), [filtered]);
   const byStudent = useMemo(() => groupByStudent(filtered), [filtered]);
   const summary = useMemo(() => summarise(filtered), [filtered]);
-  const [view, setView] = useState<"student" | "course">("student");
+  const [view, setView] = useState<"official" | "student" | "course">("official");
 
   function handleCsv() {
     const header = [
       "Department", "Level", "Course code", "Course title", "Credit units",
       "Session", "Semester", "Matric no", "Student", "Programme",
-      "CA", "Exam", "Total", "Grade", "Grade point", "Status code", "Status",
+      "CA1", "CA2", "CA3", "CA4", "CA", "Exam", "Total", "Grade", "Grade point", "Status code", "Status",
     ];
     const body = filtered.map((r) => [
       r.department_name, r.level_name, r.course_code, r.course_title, r.credit_units,
       r.session_name, r.semester_label, r.matric_number, r.student_name, r.programme_name ?? "",
+      r.ca1, r.ca2, r.ca3, r.ca4,
       r.ca_score, r.exam_score, r.total_score, r.grade, r.grade_point, r.status_code, r.status,
     ]);
     downloadCsv(`akcoe-results-archive-${new Date().toISOString().slice(0, 10)}.csv`, toCsv([header, ...body]));
@@ -122,6 +124,7 @@ function ResultsArchivePage() {
     if (view === "student") printStudents(byStudent, summary.total);
     else printArchive(grouped, summary.total);
   }
+
 
   const [exporting, setExporting] = useState<string | null>(null);
   const studentCount = useMemo(
@@ -209,9 +212,11 @@ function ResultsArchivePage() {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button size="sm" onClick={handlePrint} disabled={!filtered.length}>
-              <Printer className="mr-2 size-4" /> Print
-            </Button>
+            {view === "official" ? null : (
+              <Button size="sm" onClick={handlePrint} disabled={!filtered.length}>
+                <Printer className="mr-2 size-4" /> Print
+              </Button>
+            )}
           </>
         }
       />
@@ -263,12 +268,21 @@ function ResultsArchivePage() {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
-          Grouped by department and level —{" "}
-          {view === "student"
-            ? "each student's complete result set is shown together before the next student."
-            : "each course sheet lists every registered student."}
+          {view === "official"
+            ? "Official college sheet — one row per student, course codes as column headers, with TCR, TCE, TGP, GPA and CGPA."
+            : view === "student"
+              ? "Grouped by department and level — each student's complete result set is shown together before the next student."
+              : "Grouped by department and level — each course sheet lists every registered student."}
         </p>
         <div className="inline-flex rounded-md border bg-card p-0.5">
+          <Button
+            size="sm"
+            variant={view === "official" ? "default" : "ghost"}
+            className="h-8"
+            onClick={() => setView("official")}
+          >
+            <FileSpreadsheet className="mr-2 size-4" /> Official sheet
+          </Button>
           <Button
             size="sm"
             variant={view === "student" ? "default" : "ghost"}
@@ -288,6 +302,7 @@ function ResultsArchivePage() {
         </div>
       </div>
 
+
       {isLoading ? (
         <div className="space-y-2">
           {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-14 w-full" />)}
@@ -296,6 +311,8 @@ function ResultsArchivePage() {
         <Card><CardContent className="p-10 text-center text-sm text-muted-foreground">
           No result records match these filters.
         </CardContent></Card>
+      ) : view === "official" ? (
+        <OfficialResultSheetGroup rows={filtered} canManageColumns={!!data} />
       ) : view === "student" ? (
         <Accordion type="multiple" className="space-y-3">
           {byStudent.map((d) => (
