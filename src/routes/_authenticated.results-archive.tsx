@@ -103,17 +103,18 @@ function ResultsArchivePage() {
   const grouped = useMemo(() => groupRows(filtered), [filtered]);
   const byStudent = useMemo(() => groupByStudent(filtered), [filtered]);
   const summary = useMemo(() => summarise(filtered), [filtered]);
-  const [view, setView] = useState<"student" | "course">("student");
+  const [view, setView] = useState<"official" | "student" | "course">("official");
 
   function handleCsv() {
     const header = [
       "Department", "Level", "Course code", "Course title", "Credit units",
       "Session", "Semester", "Matric no", "Student", "Programme",
-      "CA", "Exam", "Total", "Grade", "Grade point", "Status code", "Status",
+      "CA1", "CA2", "CA3", "CA4", "CA", "Exam", "Total", "Grade", "Grade point", "Status code", "Status",
     ];
     const body = filtered.map((r) => [
       r.department_name, r.level_name, r.course_code, r.course_title, r.credit_units,
       r.session_name, r.semester_label, r.matric_number, r.student_name, r.programme_name ?? "",
+      r.ca1, r.ca2, r.ca3, r.ca4,
       r.ca_score, r.exam_score, r.total_score, r.grade, r.grade_point, r.status_code, r.status,
     ]);
     downloadCsv(`akcoe-results-archive-${new Date().toISOString().slice(0, 10)}.csv`, toCsv([header, ...body]));
@@ -123,6 +124,7 @@ function ResultsArchivePage() {
     if (view === "student") printStudents(byStudent, summary.total);
     else printArchive(grouped, summary.total);
   }
+
 
   const [exporting, setExporting] = useState<string | null>(null);
   const studentCount = useMemo(
