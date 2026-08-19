@@ -39,7 +39,7 @@ Rules for the whole import:
 `src/lib/gpa-calc.ts` stays the single calculator for the NCE 5-point scale (A 70–100 = 5, B 60–69 = 4, C 50–59 = 3, D 45–49 = 2, E 40–44 = 1, F below 40 = 0). GPA = Σ(credit unit × grade point) ÷ Σ(credit units) for the semester; CGPA the same across all published OK-status results. ABS/INC/WH score zero points and earn no credits. Grades are always recomputed from the stored total by the database trigger, so a grade can never drift from its score. Every result view, transcript and export reads these same figures — no second calculation anywhere.
 
 
-## 1. Official result-sheet layout (everywhere)
+## 3. Official result-sheet layout (everywhere)
 
 The layout from the uploaded Business Education 200L sheet becomes the single result presentation used by the on-screen results archive, broadsheets, transcripts and the PDF/DOCX exports.
 
@@ -64,14 +64,14 @@ S/N | NAME       | BED211 BED212 GSE201 ... | EDU301 ...  | TCR TCE TGP GPA | TC
 - Footer signature lines: Examination Officer, H.O.D., Dean, Registrar, with date fields.
 - All figures come from the shared calculator in `src/lib/gpa-calc.ts` — no separate maths in the view or the export.
 
-## 2. Uploads never hard-fail
+## 4. Uploads never hard-fail
 
 - A row missing its matric number (or course code) cannot be attached to any student, so it is reported in the validation report and skipped; everything else in the file still imports. The report lists each skipped row with its line number and whatever data it did carry, and is downloadable as CSV for correction.
 - Any other missing column no longer blocks the import: blank scores land with status INC, missing credit units fall back to the course record, missing contact/semester defaults to contact 1 — each one surfaced as a warning.
 - Rows that import with anything missing are written as **draft** rather than published, regardless of the "publish immediately" switch, so incomplete results are never visible to students. They appear in the Results Archive under a "Needs completion" filter.
 - Completing a draft row (filling scores or units) hands it to the normal HOD → Dean → Registry approval route before it publishes.
 
-## 3. Add and remove columns on the Results Archive
+## 5. Add and remove columns on the Results Archive
 
 Two separate controls on a department/level/semester sheet:
 
