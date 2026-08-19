@@ -5,8 +5,12 @@ import { useServerFn } from "@tanstack/react-start";
 import {
   getImportContext,
   runBulkResultImport,
+  validateImportRows,
+  resolveStudentsForRecompute,
+  recomputeGpaBatch,
   type ImportReport,
   type ImportRow,
+  type ValidationReport,
 } from "@/lib/bulk-results.functions";
 import { PageHeader } from "@/components/portal/PageHeader";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,13 +19,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
+import { Progress } from "@/components/ui/progress";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toCsv, downloadCsv } from "@/lib/csv";
-import { readTabularFile } from "@/lib/sheet-import";
+import { readTabularFile, looksLikeMatrix, parseMatrixTable } from "@/lib/sheet-import";
 
 import { toast } from "sonner";
-import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, Info, Loader2, Play, Upload } from "lucide-react";
+import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, Info, Loader2, Play, RefreshCw, Upload } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/bulk-results")({
   head: () => ({
@@ -36,8 +41,9 @@ export const Route = createFileRoute("/_authenticated/bulk-results")({
 
 const TEMPLATE_HEADER = [
   "matric_number", "course_code", "course_title", "credit_units",
-  "category", "contact_no", "score", "ca", "exam", "status_code",
+  "category", "contact_no", "score", "ca", "ca1", "ca2", "ca3", "ca4", "exam", "status_code",
 ];
+
 
 function BulkResultsPage() {
   const ctxFn = useServerFn(getImportContext);
