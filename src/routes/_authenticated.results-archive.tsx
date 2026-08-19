@@ -212,9 +212,11 @@ function ResultsArchivePage() {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button size="sm" onClick={handlePrint} disabled={!filtered.length}>
-              <Printer className="mr-2 size-4" /> Print
-            </Button>
+            {view === "official" ? null : (
+              <Button size="sm" onClick={handlePrint} disabled={!filtered.length}>
+                <Printer className="mr-2 size-4" /> Print
+              </Button>
+            )}
           </>
         }
       />
