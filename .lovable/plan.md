@@ -1,8 +1,45 @@
-# Official FUDMA/AKCOE Result Sheet Layout + Tolerant Uploads + Editable Sheet Columns
+# Official Result Sheet Layout + Full Result Import + Tolerant Uploads + Editable Sheet Columns
 
-Three pieces of work, in order: adopt the official result-sheet layout everywhere, make uploads tolerant instead of failing, and let authorised staff restructure a sheet with every change passing through the approval chain.
+Four pieces of work: finish importing the results that are still missing, adopt the official result-sheet layout everywhere, make uploads tolerant instead of failing, and let authorised staff restructure a sheet with every change passing through the approval chain.
 
-## 1. Official result-sheet layout (everywhere)
+## 0. No — the database is not fully loaded (checked just now)
+
+- 1,638 student records exist; **1,307 of them have no result row at all**, and only 242 have a CGPA above zero.
+- Results exist for two sessions only: 2022/2023 (7,743 rows, 201 students) and 2024/2025 (1,407 rows, 130 students).
+- Departments with students and **zero** results: Educational Administration and Planning (469), Computer Science (259), Human Kinetics and Health Education (67), Business Management (39), Sociology (25). English Language has 15 rows, Arabic 99.
+- 143 rows sit unpublished (draft/submitted) across 17 students, so they are invisible to those students.
+- `gpa_records` holds only 122 rows, so semester GPA history is nearly empty college-wide.
+- There is still no Educational Guidance and Counselling department — its 272 students sit under Educational Psychology.
+- All 13 source workbooks are still available, so nothing needs re-uploading from your side.
+
+## 1. Load every outstanding workbook
+
+Order, one file at a time, dry-run then commit, with the validation report reviewed before each commit:
+
+| Workbook | Session |
+| --- | --- |
+| EGC contact one (2025/2026) and EGC complete (2024/2025) | 2025/2026, 2024/2025 |
+| Computer Science level 3, 1st + 2nd semester | 2024/2025 |
+| Arabic: 2022/2023, 2024/2025 (x2) and level 400 | both |
+| English 2022/2023 | 2022/2023 (register only — every score cell is blank) |
+| BSM department result (import once; the two files are byte-identical) | 2024/2025 |
+| Sociology + BSM graduation lists | graduation-list flow, not the result importer |
+
+Rules for the whole import:
+
+- **No score is touched.** CA and EXAM are stored exactly as written; where a sheet gives one figure only, it stays whole in CA with a blank exam. Nothing is split, scaled, clamped or rounded, and the sheet's TOTAL is checked against CA+EXAM and reported when they disagree rather than corrected silently.
+- Missing student records are created from the sheet register (matric, name, programme, department, level) before their results load.
+- Course codes are normalised against the catalogue (`GCE 102` / `GCE102` / `FUDMA-GCE104` are one course); unknown codes are listed in the report before commit.
+- After each file: chunked semester-GPA and CGPA recalculation with a progress indicator, then a spot check of a few students against the workbook's own `CONT.nR` / `100LF` computed sheets. Any mismatch is reported, never quietly accepted.
+- Create the Educational Guidance and Counselling department and move its 272 students, so EGC results land in the right place.
+- Decide the 143 unpublished rows (publish or leave in the approval route) at the end.
+
+## 2. GPA / CGPA correctness
+
+`src/lib/gpa-calc.ts` stays the single calculator for the NCE 5-point scale (A 70–100 = 5, B 60–69 = 4, C 50–59 = 3, D 45–49 = 2, E 40–44 = 1, F below 40 = 0). GPA = Σ(credit unit × grade point) ÷ Σ(credit units) for the semester; CGPA the same across all published OK-status results. ABS/INC/WH score zero points and earn no credits. Grades are always recomputed from the stored total by the database trigger, so a grade can never drift from its score. Every result view, transcript and export reads these same figures — no second calculation anywhere.
+
+
+## 3. Official result-sheet layout (everywhere)
 
 The layout from the uploaded Business Education 200L sheet becomes the single result presentation used by the on-screen results archive, broadsheets, transcripts and the PDF/DOCX exports.
 
@@ -27,14 +64,14 @@ S/N | NAME       | BED211 BED212 GSE201 ... | EDU301 ...  | TCR TCE TGP GPA | TC
 - Footer signature lines: Examination Officer, H.O.D., Dean, Registrar, with date fields.
 - All figures come from the shared calculator in `src/lib/gpa-calc.ts` — no separate maths in the view or the export.
 
-## 2. Uploads never hard-fail
+## 4. Uploads never hard-fail
 
 - A row missing its matric number (or course code) cannot be attached to any student, so it is reported in the validation report and skipped; everything else in the file still imports. The report lists each skipped row with its line number and whatever data it did carry, and is downloadable as CSV for correction.
 - Any other missing column no longer blocks the import: blank scores land with status INC, missing credit units fall back to the course record, missing contact/semester defaults to contact 1 — each one surfaced as a warning.
 - Rows that import with anything missing are written as **draft** rather than published, regardless of the "publish immediately" switch, so incomplete results are never visible to students. They appear in the Results Archive under a "Needs completion" filter.
 - Completing a draft row (filling scores or units) hands it to the normal HOD → Dean → Registry approval route before it publishes.
 
-## 3. Add and remove columns on the Results Archive
+## 5. Add and remove columns on the Results Archive
 
 Two separate controls on a department/level/semester sheet:
 
@@ -53,9 +90,10 @@ Access and approval chain: any signed-in staff member may open the editor for sh
 
 ## Order of work
 
-1. Migration for `sheet_layouts` + `sheet_change_requests`.
-2. `OfficialResultSheet` component + shared column model; wire broadsheet, transcript, archive.
-3. Match the PDF/DOCX exports to the same layout.
-4. Tolerant import + draft-on-incomplete + skipped-row CSV in the validation report.
-5. Column editor (courses + display columns) with the scoped approval chain and audit entries.
-6. Verify against the uploaded Business Education 200L sheet: same headers, same groupings, same totals.
+1. Migration for `sheet_layouts` + `sheet_change_requests`; create the EGC department.
+2. Tolerant import + draft-on-incomplete + skipped-row CSV in the validation report.
+3. Import the outstanding workbooks file by file (dry-run, review, commit, recalculate, spot check).
+4. `OfficialResultSheet` component + shared column model; wire broadsheet, transcript, archive.
+5. Match the PDF/DOCX exports to the same layout.
+6. Column editor (courses + display columns) with the scoped approval chain and audit entries.
+7. Verify against the uploaded Business Education 200L sheet: same headers, same groupings, same totals; and against each workbook's own computed result sheets.
