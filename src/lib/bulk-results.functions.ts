@@ -20,10 +20,17 @@ export type ImportRow = {
   category?: string | null;
   contact_no?: number | null;
   score?: number | null;
+  /** CA total, stored exactly as written on the score sheet. */
   ca?: number | null;
+  /** Individual continuous-assessment components. */
+  ca1?: number | null;
+  ca2?: number | null;
+  ca3?: number | null;
+  ca4?: number | null;
   exam?: number | null;
   status_code?: string | null;
 };
+
 
 export type ImportReport = {
   dry_run: boolean;

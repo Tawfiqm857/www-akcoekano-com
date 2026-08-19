@@ -11,13 +11,20 @@ import { z } from "zod";
 
 const ALLOWED = ["super_admin", "ict_admin", "registry"] as const;
 
+const Score = z.number().min(0).max(100).nullable();
+
 const Schema = z.object({
   result_id: z.string().uuid(),
-  ca_score: z.number().min(0).max(40).nullable(),
-  exam_score: z.number().min(0).max(60).nullable(),
+  ca_score: Score,
+  ca1: Score.optional(),
+  ca2: Score.optional(),
+  ca3: Score.optional(),
+  ca4: Score.optional(),
+  exam_score: Score,
   status_code: z.enum(["OK", "ABS", "INC", "WH"]),
   note: z.string().max(300).optional(),
 });
+
 
 export const updateResultScores = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
