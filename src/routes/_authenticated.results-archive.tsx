@@ -264,12 +264,21 @@ function ResultsArchivePage() {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
-          Grouped by department and level —{" "}
-          {view === "student"
-            ? "each student's complete result set is shown together before the next student."
-            : "each course sheet lists every registered student."}
+          {view === "official"
+            ? "Official college sheet — one row per student, course codes as column headers, with TCR, TCE, TGP, GPA and CGPA."
+            : view === "student"
+              ? "Grouped by department and level — each student's complete result set is shown together before the next student."
+              : "Grouped by department and level — each course sheet lists every registered student."}
         </p>
         <div className="inline-flex rounded-md border bg-card p-0.5">
+          <Button
+            size="sm"
+            variant={view === "official" ? "default" : "ghost"}
+            className="h-8"
+            onClick={() => setView("official")}
+          >
+            <FileSpreadsheet className="mr-2 size-4" /> Official sheet
+          </Button>
           <Button
             size="sm"
             variant={view === "student" ? "default" : "ghost"}
@@ -288,6 +297,7 @@ function ResultsArchivePage() {
           </Button>
         </div>
       </div>
+
 
       {isLoading ? (
         <div className="space-y-2">
