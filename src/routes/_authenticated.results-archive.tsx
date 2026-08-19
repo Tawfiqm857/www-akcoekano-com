@@ -297,6 +297,8 @@ function ResultsArchivePage() {
         <Card><CardContent className="p-10 text-center text-sm text-muted-foreground">
           No result records match these filters.
         </CardContent></Card>
+      ) : view === "official" ? (
+        <OfficialResultSheetGroup rows={filtered} canManageColumns={!!data} />
       ) : view === "student" ? (
         <Accordion type="multiple" className="space-y-3">
           {byStudent.map((d) => (
