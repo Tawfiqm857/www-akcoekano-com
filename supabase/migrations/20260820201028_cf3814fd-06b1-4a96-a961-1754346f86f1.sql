@@ -1,0 +1,2 @@
+DROP POLICY IF EXISTS "Staff read sheet layouts" ON public.sheet_layouts;
+CREATE POLICY "Result staff read sheet layouts" ON public.sheet_layouts FOR SELECT TO authenticated USING (has_any_role(auth.uid(), ARRAY['super_admin'::app_role, 'ict_admin'::app_role, 'registry'::app_role, 'examination_officer'::app_role, 'dean'::app_role, 'hod'::app_role]));
