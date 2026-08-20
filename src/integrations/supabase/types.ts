@@ -1274,6 +1274,7 @@ export type Database = {
           registry_approved_by: string | null
           rejection_reason: string | null
           requires_senate: boolean
+          score_source: string
           status: Database["public"]["Enums"]["result_status"]
           status_code: Database["public"]["Enums"]["result_status_code"]
           student_id: string
@@ -1306,6 +1307,7 @@ export type Database = {
           registry_approved_by?: string | null
           rejection_reason?: string | null
           requires_senate?: boolean
+          score_source?: string
           status?: Database["public"]["Enums"]["result_status"]
           status_code?: Database["public"]["Enums"]["result_status_code"]
           student_id: string
@@ -1338,6 +1340,7 @@ export type Database = {
           registry_approved_by?: string | null
           rejection_reason?: string | null
           requires_senate?: boolean
+          score_source?: string
           status?: Database["public"]["Enums"]["result_status"]
           status_code?: Database["public"]["Enums"]["result_status_code"]
           student_id?: string
@@ -1885,6 +1888,10 @@ export type Database = {
       recompute_student_cgpa: {
         Args: { _student_id: string }
         Returns: undefined
+      }
+      resolve_department_from_matric: {
+        Args: { _fallback?: string; _matric: string }
+        Returns: string
       }
       svc_bulk_import_results: {
         Args: { _dry_run?: boolean; _payload: Json }
