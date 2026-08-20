@@ -1,187 +1,42 @@
 import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Printer, SlidersHorizontal } from "lucide-react";
+import { Download, FileText, Loader2, Printer, SlidersHorizontal } from "lucide-react";
+import akceLogo from "@/assets/akce-logo.asset.json";
 import type { ArchiveRow } from "@/lib/results-archive.functions";
-import { resolveGradePoint, resolveUnits } from "@/lib/gpa-calc";
+import {
+  COMPONENT_LABELS,
+  DEFAULT_LAYOUT,
+  buildOfficialSheets,
+  cellValue,
+  decodeLayout,
+  encodeLayout,
+  orderedCourses,
+  sheetScopeLabel,
+  type OfficialSheet,
+  type SheetCourse,
+  type SheetLayout,
+} from "@/lib/official-sheet";
+import { listSheetLayouts, resetSheetLayout, saveSheetLayout } from "@/lib/sheet-layout.functions";
+import { downloadOfficialSheets } from "@/lib/official-export";
+import { ColumnEditor } from "@/components/portal/ColumnEditor";
 
-/**
- * Official AKCOE / FUDMA affiliated result sheet.
- *
- * One row per student; course codes read straight from the sheet being viewed
- * become grouped column headers, each with the score components chosen below.
- * Summary block on the right: TCR, TCE, TGP, GPA and CGPA.
- *
- * Nothing here recomputes or rewrites a score: CA components, exam and total
- * are printed exactly as stored. Only TCR/TCE/TGP/GPA/CGPA are derived.
- */
+export { buildOfficialSheets };
+export type { OfficialSheet };
 
-export type ComponentKey = "ca1" | "ca2" | "ca3" | "ca4" | "ca" | "exam" | "total" | "grade";
-
-const COMPONENT_LABELS: Record<ComponentKey, string> = {
-  ca1: "CA1",
-  ca2: "CA2",
-  ca3: "CA3",
-  ca4: "CA4",
-  ca: "CA",
-  exam: "EXAM",
-  total: "TOTAL",
-  grade: "GRADE",
-};
-
-const DEFAULT_COMPONENTS: ComponentKey[] = ["ca", "exam", "total", "grade"];
-const ALL_COMPONENTS: ComponentKey[] = ["ca1", "ca2", "ca3", "ca4", "ca", "exam", "total", "grade"];
-
-function cellValue(row: ArchiveRow, key: ComponentKey): string {
-  const v =
-    key === "ca" ? row.ca_score
-      : key === "exam" ? row.exam_score
-      : key === "total" ? row.total_score
-      : key === "grade" ? row.grade
-      : row[key];
-  if (v === null || v === undefined || v === "") return "";
-  return String(v);
-}
-
-type SheetCourse = { key: string; code: string; title: string; units: number };
-type SheetStudent = {
-  key: string;
-  matric_number: string;
-  student_name: string;
-  byCourse: Map<string, ArchiveRow>;
-  tcr: number;
-  tce: number;
-  tgp: number;
-  gpa: number | null;
-};
-
-export type OfficialSheet = {
-  key: string;
-  department_name: string;
-  programme_name: string | null;
-  level_name: string;
-  level_order: number;
-  session_name: string;
-  semester_label: string;
-  courses: SheetCourse[];
-  students: SheetStudent[];
-  /** Career CGPA per student id, computed from every row in scope. */
-  cgpa: Map<string, number | null>;
-};
-
-/** Group flat archive rows into one sheet per department + level + session + semester. */
-export function buildOfficialSheets(rows: ArchiveRow[]): OfficialSheet[] {
-  // Career totals per student across everything currently in view.
-  const career = new Map<string, { units: number; points: number }>();
-  for (const r of rows) {
-    const gp = resolveGradePoint(r.grade_point, r.grade, r.total_score);
-    const cu = resolveUnits(r.credit_units);
-    if (gp === null || cu === null || cu === 0) continue;
-    const c = career.get(r.student_id) ?? { units: 0, points: 0 };
-    c.units += cu;
-    c.points += gp * cu;
-    career.set(r.student_id, c);
-  }
-
-  const sheets = new Map<string, OfficialSheet>();
-  for (const r of rows) {
-    const key = [r.department_id || r.department_name, r.level_id || r.level_name, r.session_id, r.semester_id].join("|");
-    let sheet = sheets.get(key);
-    if (!sheet) {
-      sheet = {
-        key,
-        department_name: r.department_name,
-        programme_name: r.programme_name,
-        level_name: r.level_name,
-        level_order: r.level_order,
-        session_name: r.session_name,
-        semester_label: r.semester_label,
-        courses: [],
-        students: [],
-        cgpa: new Map(),
-      };
-      sheets.set(key, sheet);
-    }
-
-    const cKey = r.course_id || r.course_code;
-    if (!sheet.courses.some((c) => c.key === cKey)) {
-      sheet.courses.push({ key: cKey, code: r.course_code, title: r.course_title, units: r.credit_units ?? 0 });
-    }
-
-    const sKey = r.student_id || r.matric_number;
-    let stu = sheet.students.find((s) => s.key === sKey);
-    if (!stu) {
-      stu = {
-        key: sKey,
-        matric_number: r.matric_number,
-        student_name: r.student_name,
-        byCourse: new Map(),
-        tcr: 0,
-        tce: 0,
-        tgp: 0,
-        gpa: null,
-      };
-      sheet.students.push(stu);
-    }
-    stu.byCourse.set(cKey, r);
-  }
-
-  for (const sheet of sheets.values()) {
-    sheet.courses.sort((a, b) => a.code.localeCompare(b.code));
-    for (const s of sheet.students) {
-      for (const r of s.byCourse.values()) {
-        const cu = resolveUnits(r.credit_units) ?? 0;
-        const gp = resolveGradePoint(r.grade_point, r.grade, r.total_score);
-        s.tcr += cu;
-        if (gp !== null && cu > 0) {
-          s.tgp += gp * cu;
-          if (gp > 0) s.tce += cu;
-        }
-      }
-      s.gpa = s.tcr > 0 ? s.tgp / s.tcr : null;
-      const c = career.get(s.key);
-      sheet.cgpa.set(s.key, c && c.units > 0 ? c.points / c.units : null);
-    }
-    sheet.students.sort((a, b) => a.matric_number.localeCompare(b.matric_number));
-  }
-
-  return Array.from(sheets.values()).sort(
-    (a, b) =>
-      a.department_name.localeCompare(b.department_name) ||
-      a.level_order - b.level_order ||
-      a.session_name.localeCompare(b.session_name) ||
-      a.semester_label.localeCompare(b.semester_label),
-  );
-}
-
-const STORE_KEY = "akcoe.official-sheet.layout.v1";
-
-function loadLayout(): { components: ComponentKey[]; hiddenCourses: string[] } {
-  if (typeof window === "undefined") return { components: DEFAULT_COMPONENTS, hiddenCourses: [] };
-  try {
-    const raw = window.localStorage.getItem(STORE_KEY);
-    if (!raw) return { components: DEFAULT_COMPONENTS, hiddenCourses: [] };
-    const parsed = JSON.parse(raw);
-    const components = (parsed.components ?? DEFAULT_COMPONENTS).filter((c: string) =>
-      (ALL_COMPONENTS as string[]).includes(c),
-    ) as ComponentKey[];
-    return {
-      components: components.length ? components : DEFAULT_COMPONENTS,
-      hiddenCourses: Array.isArray(parsed.hiddenCourses) ? parsed.hiddenCourses : [],
-    };
-  } catch {
-    return { components: DEFAULT_COMPONENTS, hiddenCourses: [] };
-  }
-}
+const layoutKey = (sheet: OfficialSheet) =>
+  `${sheet.department_id}|${sheet.level_id}|${sheet.semester_id}`;
 
 export function OfficialResultSheetGroup({
   rows,
@@ -191,38 +46,90 @@ export function OfficialResultSheetGroup({
   canManageColumns: boolean;
 }) {
   const sheets = useMemo(() => buildOfficialSheets(rows), [rows]);
-  const [layout, setLayout] = useState(loadLayout);
+  const queryClient = useQueryClient();
+  const listFn = useServerFn(listSheetLayouts);
+  const saveFn = useServerFn(saveSheetLayout);
+  const resetFn = useServerFn(resetSheetLayout);
 
-  function persist(next: { components: ComponentKey[]; hiddenCourses: string[] }) {
-    setLayout(next);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [exporting, setExporting] = useState<"pdf" | "docx" | null>(null);
+
+  const keys = useMemo(
+    () =>
+      sheets
+        .filter((s) => s.department_id && s.level_id && s.semester_id)
+        .slice(0, 80)
+        .map((s) => ({ department_id: s.department_id, level_id: s.level_id, semester_id: s.semester_id })),
+    [sheets],
+  );
+
+  const layoutsQuery = useQuery({
+    queryKey: ["sheet-layouts", keys],
+    queryFn: () => listFn({ data: { keys } }),
+    enabled: keys.length > 0,
+    staleTime: 60_000,
+  });
+
+  const saved = useMemo(() => {
+    const m = new Map<string, SheetLayout>();
+    for (const row of layoutsQuery.data ?? []) {
+      m.set(`${row.department_id}|${row.level_id}|${row.semester_id}`, decodeLayout(row));
+    }
+    return m;
+  }, [layoutsQuery.data]);
+
+  const resolveLayout = (sheet: OfficialSheet): SheetLayout => saved.get(layoutKey(sheet)) ?? DEFAULT_LAYOUT;
+
+  const save = useMutation({
+    mutationFn: async ({ sheet, layout }: { sheet: OfficialSheet; layout: SheetLayout }) =>
+      saveFn({
+        data: {
+          department_id: sheet.department_id,
+          level_id: sheet.level_id,
+          semester_id: sheet.semester_id,
+          ...encodeLayout(layout),
+        },
+      }),
+    onSuccess: () => {
+      toast.success("Column layout saved for this department, level and semester");
+      setEditing(null);
+      void queryClient.invalidateQueries({ queryKey: ["sheet-layouts"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const reset = useMutation({
+    mutationFn: async (sheet: OfficialSheet) =>
+      resetFn({
+        data: {
+          department_id: sheet.department_id,
+          level_id: sheet.level_id,
+          semester_id: sheet.semester_id,
+        },
+      }),
+    onSuccess: () => {
+      toast.success("Layout reset to the default column order");
+      setEditing(null);
+      void queryClient.invalidateQueries({ queryKey: ["sheet-layouts"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  async function download(format: "pdf" | "docx") {
+    setExporting(format);
     try {
-      window.localStorage.setItem(STORE_KEY, JSON.stringify(next));
-    } catch {
-      /* layout persistence is best-effort */
+      const count = await downloadOfficialSheets(sheets, resolveLayout, format);
+      toast.success(
+        count === 1
+          ? `Official sheet downloaded as ${format.toUpperCase()}`
+          : `${count} official sheets downloaded as a zip of ${format.toUpperCase()} files`,
+      );
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setExporting(null);
     }
   }
-
-  function toggleComponent(key: ComponentKey) {
-    const has = layout.components.includes(key);
-    const components = has
-      ? layout.components.filter((c) => c !== key)
-      : ALL_COMPONENTS.filter((c) => c === key || layout.components.includes(c));
-    if (components.length === 0) return;
-    persist({ ...layout, components });
-  }
-
-  function toggleCourse(courseKey: string) {
-    const hiddenCourses = layout.hiddenCourses.includes(courseKey)
-      ? layout.hiddenCourses.filter((c) => c !== courseKey)
-      : [...layout.hiddenCourses, courseKey];
-    persist({ ...layout, hiddenCourses });
-  }
-
-  const courseOptions = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const s of sheets) for (const c of s.courses) m.set(c.key, c.code);
-    return Array.from(m, ([key, code]) => ({ key, code })).sort((a, b) => a.code.localeCompare(b.code));
-  }, [sheets]);
 
   if (sheets.length === 0) {
     return (
@@ -234,8 +141,6 @@ export function OfficialResultSheetGroup({
     );
   }
 
-  const visible = (c: SheetCourse) => !layout.hiddenCourses.includes(c.key);
-
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -243,61 +148,52 @@ export function OfficialResultSheetGroup({
           Official college sheet layout — {sheets.length} sheet{sheets.length === 1 ? "" : "s"} in view. Course
           columns come from the uploaded sheet itself; scores are shown exactly as recorded.
         </p>
-        <div className="flex gap-2">
-          {canManageColumns ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm">
-                  <SlidersHorizontal className="mr-2 size-4" /> Columns
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="max-h-96 w-64 overflow-y-auto">
-                <DropdownMenuLabel>Score components</DropdownMenuLabel>
-                {ALL_COMPONENTS.map((key) => (
-                  <label
-                    key={key}
-                    className="flex cursor-pointer items-center gap-2 px-2 py-1.5 text-sm hover:bg-accent"
-                  >
-                    <Checkbox
-                      checked={layout.components.includes(key)}
-                      onCheckedChange={() => toggleComponent(key)}
-                    />
-                    {COMPONENT_LABELS[key]}
-                  </label>
-                ))}
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel>Courses shown</DropdownMenuLabel>
-                {courseOptions.map((c) => (
-                  <label
-                    key={c.key}
-                    className="flex cursor-pointer items-center gap-2 px-2 py-1.5 text-sm hover:bg-accent"
-                  >
-                    <Checkbox
-                      checked={!layout.hiddenCourses.includes(c.key)}
-                      onCheckedChange={() => toggleCourse(c.key)}
-                    />
-                    <span className="truncate">{c.code}</span>
-                  </label>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : null}
-          <Button size="sm" onClick={() => printOfficialSheets(sheets, layout)}>
+        <div className="flex flex-wrap gap-2">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" disabled={exporting !== null}>
+                {exporting ? (
+                  <Loader2 className="mr-2 size-4 animate-spin" />
+                ) : (
+                  <Download className="mr-2 size-4" />
+                )}
+                Download sheet
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel>Official layout</DropdownMenuLabel>
+              <DropdownMenuItem onClick={() => void download("pdf")}>
+                <FileText className="mr-2 size-4" /> PDF (A4 landscape)
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => void download("docx")}>
+                <FileText className="mr-2 size-4" /> Word .docx
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button size="sm" onClick={() => printOfficialSheets(sheets, resolveLayout)}>
             <Printer className="mr-2 size-4" /> Print official sheet
           </Button>
         </div>
       </div>
 
       {sheets.map((sheet) => {
-        const courses = sheet.courses.filter(visible);
+        const layout = resolveLayout(sheet);
+        const courses = orderedCourses(sheet, layout);
+        const editable = canManageColumns && Boolean(sheet.department_id && sheet.level_id && sheet.semester_id);
         return (
           <Card key={sheet.key} className="overflow-hidden">
             <div className="border-b bg-muted/40 px-4 py-3">
-              <div className="text-center font-serif text-sm font-bold uppercase tracking-wide text-primary">
-                Aminu Kano College of Education
-              </div>
-              <div className="text-center text-xs text-muted-foreground">
-                In affiliation with Federal University Dutsin-Ma · Office of the Examinations Officer
+              <div className="flex flex-col items-center gap-1">
+                <img src={akceLogo.url} alt="Aminu Kano College of Education crest" className="h-14 w-14 object-contain" />
+                <div className="text-center font-serif text-sm font-bold uppercase tracking-wide text-primary">
+                  Aminu Kano College of Education
+                </div>
+                <div className="text-center text-xs text-muted-foreground">
+                  In affiliation with Federal University Dutsin-Ma · Office of the Examinations Officer
+                </div>
+                <div className="text-center text-[11px] font-semibold uppercase tracking-widest">
+                  Official Semester Result Sheet
+                </div>
               </div>
               <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-xs">
                 <Badge variant="outline">Department: {sheet.department_name}</Badge>
@@ -306,6 +202,12 @@ export function OfficialResultSheetGroup({
                 <Badge variant="outline">{sheet.session_name}</Badge>
                 <Badge variant="outline">{sheet.semester_label}</Badge>
                 <Badge variant="secondary">{sheet.students.length} students</Badge>
+                {saved.has(layoutKey(sheet)) ? <Badge variant="secondary">Custom columns</Badge> : null}
+                {editable ? (
+                  <Button variant="outline" size="sm" className="h-6 px-2 text-xs" onClick={() => setEditing(sheet.key)}>
+                    <SlidersHorizontal className="mr-1.5 size-3" /> Columns
+                  </Button>
+                ) : null}
               </div>
             </div>
 
@@ -386,14 +288,26 @@ export function OfficialResultSheetGroup({
               </table>
             </div>
 
-            <div className="grid gap-4 border-t px-4 py-4 text-xs text-muted-foreground sm:grid-cols-3">
-              {["Examination Officer", "Head of Department", "Dean / Provost"].map((role) => (
+            <div className="grid gap-4 border-t px-4 py-4 text-xs text-muted-foreground sm:grid-cols-4">
+              {["Examination Officer", "Head of Department", "Dean / Provost", "Registrar"].map((role) => (
                 <div key={role}>
                   <div className="h-8 border-b border-dashed" />
                   <div className="mt-1">{role} — sign &amp; date</div>
                 </div>
               ))}
             </div>
+
+            {editable ? (
+              <ColumnEditor
+                sheet={sheet}
+                layout={layout}
+                open={editing === sheet.key}
+                onOpenChange={(open) => setEditing(open ? sheet.key : null)}
+                onSave={(next) => save.mutate({ sheet, layout: next })}
+                onReset={() => reset.mutate(sheet)}
+                saving={save.isPending || reset.isPending}
+              />
+            ) : null}
           </Card>
         );
       })}
@@ -409,19 +323,26 @@ function esc(v: unknown) {
 
 export function printOfficialSheets(
   sheets: OfficialSheet[],
-  layout: { components: ComponentKey[]; hiddenCourses: string[] },
+  resolveLayout: (sheet: OfficialSheet) => SheetLayout,
 ) {
   const win = window.open("", "_blank", "width=1200,height=800");
   if (!win) return;
 
+  const logoSrc = akceLogo.url.startsWith("http")
+    ? akceLogo.url
+    : `${window.location.origin}${akceLogo.url}`;
+
   const body = sheets
     .map((sheet) => {
-      const courses = sheet.courses.filter((c) => !layout.hiddenCourses.includes(c.key));
+      const layout = resolveLayout(sheet);
+      const courses: SheetCourse[] = orderedCourses(sheet, layout);
       const span = layout.components.length;
       return `
       <section>
+        <div class="crest"><img src="${esc(logoSrc)}" alt="AKCOE"></div>
         <h1>Aminu Kano College of Education</h1>
         <div class="sub">In affiliation with Federal University Dutsin-Ma — Office of the Examinations Officer</div>
+        <div class="doc">Official Semester Result Sheet</div>
         <div class="meta">
           <span><b>Department:</b> ${esc(sheet.department_name)}</span>
           ${sheet.programme_name ? `<span><b>Programme:</b> ${esc(sheet.programme_name)}</span>` : ""}
@@ -475,22 +396,28 @@ export function printOfficialSheets(
           <div><span></span>Examination Officer</div>
           <div><span></span>Head of Department</div>
           <div><span></span>Dean / Provost</div>
+          <div><span></span>Registrar</div>
         </div>
       </section>`;
     })
     .join("");
 
   win.document.write(`<!doctype html><html><head><meta charset="utf-8">
-  <title>AKCOE — Official Result Sheet</title>
+  <title>AKCOE — Official Result Sheet (${sheets.map((s) => esc(sheetScopeLabel(s))).join("; ")})</title>
   <style>
     @page{size:A4 landscape;margin:8mm;}
     body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:10px;}
     section{page-break-after:always;}
     section:last-child{page-break-after:auto;}
+    .crest{text-align:center;margin-bottom:2px;}
+    .crest img{height:46px;width:46px;object-fit:contain;}
     h1{font-family:Georgia,serif;font-size:15px;text-align:center;margin:0;text-transform:uppercase;}
-    .sub{text-align:center;font-size:10px;color:#555;margin-bottom:6px;}
+    .sub{text-align:center;font-size:10px;color:#555;}
+    .doc{text-align:center;font-size:10px;font-weight:bold;text-transform:uppercase;letter-spacing:1px;margin:3px 0 5px;}
     .meta{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;font-size:10px;margin-bottom:6px;}
     table{border-collapse:collapse;width:100%;font-size:9px;}
+    thead{display:table-header-group;}
+    tr{page-break-inside:avoid;}
     th,td{border:1px solid #999;padding:2px 3px;}
     th{background:#eef1f5;text-align:center;}
     td{text-align:left;}
@@ -498,11 +425,11 @@ export function printOfficialSheets(
     .cu{font-weight:normal;color:#555;}
     .mono{font-family:'Courier New',monospace;white-space:nowrap;}
     .b{font-weight:bold;}
-    .signs{display:flex;gap:24px;margin-top:22px;font-size:10px;}
+    .signs{display:flex;gap:18px;margin-top:22px;font-size:10px;}
     .signs div{flex:1;}
     .signs span{display:block;border-bottom:1px dashed #333;height:22px;margin-bottom:3px;}
   </style></head><body>${body}</body></html>`);
   win.document.close();
   win.focus();
-  setTimeout(() => win.print(), 400);
+  setTimeout(() => win.print(), 600);
 }
