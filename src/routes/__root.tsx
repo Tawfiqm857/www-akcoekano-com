@@ -128,9 +128,18 @@ function RootComponent() {
     });
     return () => sub.subscription.unsubscribe();
   }, [queryClient, router]);
+  const pacePublic = shouldPacePublicPath(pathname);
   return (
     <QueryClientProvider client={queryClient}>
-      <Outlet />
+      {pacePublic ? (
+        <div className="mx-auto max-w-6xl p-4 md:p-8">
+          <PacedPage>
+            <Outlet />
+          </PacedPage>
+        </div>
+      ) : (
+        <Outlet />
+      )}
       <Toaster richColors position="top-right" />
       <InstallPrompt />
     </QueryClientProvider>
