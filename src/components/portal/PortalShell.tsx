@@ -26,6 +26,8 @@ import { cn } from "@/lib/utils";
 import akceLogo from "@/assets/akce-logo.asset.json";
 import { FEATURE_FLAGS } from "@/lib/feature-flags";
 import { ThemeToggle } from "@/components/portal/ThemeToggle";
+import { PacedPage } from "@/components/portal/PacedPage";
+import { isPaceExcluded } from "@/lib/pace";
 
 
 type NavGroup = "Overview" | "Academics" | "Results" | "Administration";
@@ -316,7 +318,9 @@ export function PortalShell({ children }: { children: ReactNode }) {
             )}
           </div>
         </header>
-        <main className="mx-auto max-w-7xl space-y-6 p-4 md:p-6">{children}</main>
+        <main className="mx-auto max-w-7xl space-y-6 p-4 md:p-6">
+          <PacedPage active={!isPaceExcluded(pathname)}>{children}</PacedPage>
+        </main>
       </div>
     </div>
   );

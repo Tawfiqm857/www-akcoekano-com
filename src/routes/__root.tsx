@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
@@ -15,6 +16,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Toaster } from "@/components/ui/sonner";
 import akceLogo from "@/assets/akce-logo.asset.json";
 import { InstallPrompt } from "@/components/InstallPrompt";
+import { PacedPage, PageShimmer } from "@/components/portal/PacedPage";
+import { shouldPacePublicPath } from "@/lib/pace";
 
 function NotFoundComponent() {
   return (
@@ -118,6 +121,7 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "USER_UPDATED") {
@@ -127,9 +131,22 @@ function RootComponent() {
     });
     return () => sub.subscription.unsubscribe();
   }, [queryClient, router]);
+  const pacePublic = shouldPacePublicPath(pathname);
   return (
     <QueryClientProvider client={queryClient}>
-      <Outlet />
+      {pacePublic ? (
+        <PacedPage
+          fallback={
+            <div className="mx-auto max-w-6xl p-4 md:p-8">
+              <PageShimmer />
+            </div>
+          }
+        >
+          <Outlet />
+        </PacedPage>
+      ) : (
+        <Outlet />
+      )}
       <Toaster richColors position="top-right" />
       <InstallPrompt />
     </QueryClientProvider>
