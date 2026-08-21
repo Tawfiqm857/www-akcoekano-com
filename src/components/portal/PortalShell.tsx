@@ -26,6 +26,8 @@ import { cn } from "@/lib/utils";
 import akceLogo from "@/assets/akce-logo.asset.json";
 import { FEATURE_FLAGS } from "@/lib/feature-flags";
 import { ThemeToggle } from "@/components/portal/ThemeToggle";
+import { PacedPage } from "@/components/portal/PacedPage";
+import { isPaceExcluded } from "@/lib/pace";
 
 
 type NavGroup = "Overview" | "Academics" | "Results" | "Administration";
