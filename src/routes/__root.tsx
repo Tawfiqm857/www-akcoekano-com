@@ -16,6 +16,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Toaster } from "@/components/ui/sonner";
 import akceLogo from "@/assets/akce-logo.asset.json";
 import { InstallPrompt } from "@/components/InstallPrompt";
+import { PacedPage, PageShimmer } from "@/components/portal/PacedPage";
+import { shouldPacePublicPath } from "@/lib/pace";
 
 function NotFoundComponent() {
   return (
