@@ -132,11 +132,15 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {pacePublic ? (
-        <div className="mx-auto max-w-6xl p-4 md:p-8">
-          <PacedPage>
-            <Outlet />
-          </PacedPage>
-        </div>
+        <PacedPage
+          fallback={
+            <div className="mx-auto max-w-6xl p-4 md:p-8">
+              <PageShimmer />
+            </div>
+          }
+        >
+          <Outlet />
+        </PacedPage>
       ) : (
         <Outlet />
       )}
