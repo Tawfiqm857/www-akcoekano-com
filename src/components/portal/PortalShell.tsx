@@ -316,7 +316,9 @@ export function PortalShell({ children }: { children: ReactNode }) {
             )}
           </div>
         </header>
-        <main className="mx-auto max-w-7xl space-y-6 p-4 md:p-6">{children}</main>
+        <main className="mx-auto max-w-7xl space-y-6 p-4 md:p-6">
+          <PacedPage active={!isPaceExcluded(pathname)}>{children}</PacedPage>
+        </main>
       </div>
     </div>
   );
