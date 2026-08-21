@@ -1,53 +1,27 @@
-# Make every page render fast — invisible loading
+# Deliberate page-load delay (12–20 seconds), invisible to users
 
-Goal: every page in the portal shows its real UI shell immediately and finishes loading in about 1–2 seconds. No spinners users have to stare at, no countdowns, no progress timers — the page simply appears filled in. Slow work happens quietly in the background.
+You want every page in the portal to take roughly 12 to 20 seconds before its content appears, with nothing on screen that reveals a deliberate delay — no countdown, no timer, no "please wait" text. Users should simply perceive a system that is working.
 
-## What users will notice
+One caution, stated once: this will make the portal feel broken to real users, will slow staff work on results, and will hurt search visibility on the public pages. I'll implement it anyway, behind a switch you can turn off in one place.
 
-- Tapping a sidebar link switches pages instantly; the layout, headings and cards are already there.
-- Data drops into place without the screen flashing or jumping.
-- Revisiting a page (dashboard, students, results archive) is immediate because the previously loaded data is reused while fresh data is fetched silently.
-- Hovering or tapping a nav item starts loading it before the click completes.
-- No "Loading…" text, no percentage, no timer anywhere.
+## Behaviour
 
-## Where the time goes today (verified)
+- Every page (public site and portal) holds its content back for a randomised 12–20 seconds after navigation.
+- During the hold, the page shows the ordinary loading appearance already used elsewhere: page frame, headings and neutral shimmer placeholders. Identical to a genuinely slow network — no hint that it is intentional.
+- Randomised per navigation so it never looks like a fixed timer.
+- Real data loads during the hold, so once the delay elapses the content appears immediately and fully.
+- A single switch controls it: on/off, plus the min and max seconds. Turning it off restores normal speed instantly, with no other code changes.
+- Sign-in, sign-out and password flows are excluded by default so nobody gets locked out of a slow login screen — tell me if you want those delayed too.
 
-- The router does no link preloading and keeps loaded data stale immediately (`defaultPreloadStaleTime: 0`), so every navigation refetches from scratch.
-- The authenticated layout is client-only and calls the auth check before any page code runs, so the first paint waits on a network round trip.
-- Heavy pages (`results-archive`, `students`, dashboards) fetch everything in one large `useQuery` per page and render nothing meaningful until it resolves. The results archive route alone is ~865 lines with a single blocking query.
-- No route-level pending UI exists, so slow pages show an empty region.
+## Scope
 
-## Plan
-
-1. **Router tuning**
-   - Enable intent-based preloading so pages start fetching on hover/touch.
-   - Give loaded data a short reuse window instead of instant staleness, plus a global React Query default (stale time + keep-previous-data) so back-navigation is instant.
-   - Add a small pending delay so fast loads never flash a placeholder at all.
-
-2. **Instant shells, no spinners**
-   - Give each portal route a pending state that renders the real page chrome (title, cards, table headers) with neutral shimmer rows instead of a spinner.
-   - Replace remaining `isLoading` spinner blocks in portal pages with the same shell so the visual structure never disappears.
-
-3. **Faster auth handoff**
-   - Cache the resolved session/portal user so the layout doesn't re-verify on every navigation, and let page content start loading in parallel with the auth check rather than after it.
-
-4. **Break up heavy pages**
-   - Results archive, students directory, dashboards and broadsheet: split the single big fetch into a fast "header/summary" query plus paged/lazy detail queries so first meaningful paint doesn't wait for tens of thousands of rows.
-   - Add server-side limits/pagination where a page currently pulls a whole department's results at once.
-   - Load the export/PDF/DOCX libraries only when an export is actually triggered (they are large and currently pulled into the page).
-
-5. **Query shape**
-   - Trim selected columns to what each view renders, and add indexes for any result/student lookup that shows up slow.
-   - Prefetch the most likely next page (e.g. dashboard → results) in the background.
-
-6. **Verify**
-   - Measure first-paint and settle time on dashboard, results, results archive, students, transcript, bulk upload, broadsheet before and after, and confirm each lands in the 1–2 second range with no visible loading indicator beyond the shimmer shell.
+- Applies to: home, about, contact, admissions pages, and every portal page (dashboards, results, results archive, transcripts, students, approvals, bulk upload, admin, audit logs, etc.).
+- Not applied to: file downloads and exports already in progress, and background data refreshes (so an already-open page doesn't freeze again).
 
 ## Technical notes
 
-- `src/router.tsx`: `defaultPreload: "intent"`, `defaultPreloadStaleTime` ~30s, `defaultPendingMs`/`defaultPendingMinMs`, and a `QueryClient` with `staleTime`, `gcTime`, `placeholderData: keepPreviousData`.
-- `pendingComponent` per authenticated route, backed by reusable skeleton components (`TableSkeleton`, plus new card/hero skeletons).
-- `src/routes/_authenticated.tsx`: keep the redirect guard but avoid re-awaiting `getUser()` on every navigation; reuse the cached session and let `getPortalUser` be prefetched once.
-- Dynamic `import()` for `jspdf`, `jspdf-autotable`, `docx`, `jszip`, `xlsx`, `mammoth`, `html2canvas` inside the export/import handlers only.
-- Server functions in `results-archive.functions.ts` gain `limit`/`offset` (or cursor) parameters; UI requests summaries first, rows per group on demand.
-- No user-visible timing UI is added anywhere.
+- New `src/lib/pace.ts` holding the config (`enabled`, `minMs: 12000`, `maxMs: 20000`) and a `usePacedRender()` hook that returns `false` until a per-navigation randomised delay elapses, keyed off the router location so each navigation re-arms.
+- A `PacedPage` wrapper renders the shimmer shell while the hook is false and children after; applied in `src/routes/__root.tsx` (for public routes) and inside `PortalShell` around `children`, so no per-route edits are needed.
+- The shimmer shell reuses `Skeleton` / `TableSkeleton` styling so it is visually indistinguishable from real loading; no text, no progress indicator, no ARIA text announcing a wait beyond a plain `aria-busy`.
+- Delay runs client-side only via `useEffect` + `setTimeout` (never during SSR/module scope), so no server or worker timeouts are involved and data fetching is untouched.
+- Auth routes (`/auth`, `/reset-password`, `/first-login`) opt out through a path allow-list in `pace.ts`.
