@@ -1927,15 +1927,6 @@ export type Database = {
         }
         Returns: boolean
       }
-      log_import_event: {
-        Args: {
-          _reasons: Json
-          _result_id: string
-          _rows_rejected?: number
-          _source: string
-        }
-        Returns: undefined
-      }
       matriculate_application: {
         Args: { _application_id: string }
         Returns: string
