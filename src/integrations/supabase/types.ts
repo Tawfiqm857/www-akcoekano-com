@@ -1269,6 +1269,7 @@ export type Database = {
           id: string
           offering_id: string
           published_at: string | null
+          raw_total: number | null
           registration_id: string
           registry_approved_at: string | null
           registry_approved_by: string | null
@@ -1302,6 +1303,7 @@ export type Database = {
           id?: string
           offering_id: string
           published_at?: string | null
+          raw_total?: number | null
           registration_id: string
           registry_approved_at?: string | null
           registry_approved_by?: string | null
@@ -1335,6 +1337,7 @@ export type Database = {
           id?: string
           offering_id?: string
           published_at?: string | null
+          raw_total?: number | null
           registration_id?: string
           registry_approved_at?: string | null
           registry_approved_by?: string | null
