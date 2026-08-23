@@ -59,6 +59,7 @@ export const runBulkResultImport = createServerFn({ method: "POST" })
     session_name: string;
     publish?: boolean;
     dry_run: boolean;
+    file_name?: string | null;
     rows: ImportRow[];
   }) => {
     const name = (input.session_name ?? "").trim();
@@ -94,7 +95,30 @@ export const runBulkResultImport = createServerFn({ method: "POST" })
       _dry_run: data.dry_run,
     });
     if (error) throw new Error(error.message);
-    return report as unknown as ImportReport;
+
+    const result = report as unknown as ImportReport;
+
+    // Record the run in the import log (real runs only — dry runs change nothing).
+    if (!data.dry_run) {
+      try {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        await supabaseAdmin.from("import_logs").insert({
+          source: "bulk_import",
+          file_name: data.file_name ?? null,
+          session_name: data.session_name,
+          actor_id: context.userId,
+          rows_read: result.rows_read ?? rows.length,
+          rows_imported: (result.results_created ?? 0) + (result.results_updated ?? 0),
+          rows_drafted: data.publish === false ? result.results_created ?? 0 : 0,
+          rows_rejected: result.errors?.length ?? 0,
+          reasons: (result.errors ?? []).slice(0, 500),
+        } as any);
+      } catch {
+        // Logging must never fail an otherwise successful import.
+      }
+    }
+
+    return result;
   });
 
 /** Sessions + a matric-number sample, to help the operator fill the form. */
