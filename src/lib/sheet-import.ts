@@ -273,8 +273,8 @@ export function parseMatrixTable(
       const exam = at("exam");
       const total = at("total");
       const parts = [ca1, ca2, ca3, ca4];
-      const ca = parts.some((p) => p !== null)
-        ? parts.reduce((s, p) => s + (p ?? 0), 0)
+      const ca: number | null = parts.some((p) => p !== null)
+        ? parts.reduce((s: number, p) => s + (p ?? 0), 0)
         : caCombined;
       if (ca === null && exam === null && total === null) continue; // course not taken
       if (exam === null && ca !== null) blankScores++;
