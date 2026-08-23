@@ -1,51 +1,50 @@
-# Results reconciliation: what is on the portal vs what the spreadsheets hold
+# Score-column correction: CA 4x10 / Exam 60, zero rows, and header tolerance
 
-I re-checked every uploaded workbook against the live database. Summary: the score sheets are fully imported. Nothing is sitting unloaded except graduation-list-only files and departments for which no file was ever supplied.
+Everything below is measured against the live database (54,117 result rows) and the source workbooks.
 
-## Verified state
+## What I found
 
-Database now holds 54,117 result rows for 2,435 students:
+**1. The CA column is holding the whole total for most rows.**
+37,557 of 54,117 rows were imported as `total_only`: the sheet gave one figure and no exam mark, so the importer put that whole figure in `ca_score` and left the exam blank. That is exactly why you see 60, 70, 80 and 90-something in a CA column that can only go to 40. 24,469 rows currently show a CA above 40 (7,917 in the 50s, 7,855 in the 60s, 5,837 in the 70s, 2,293 in the 80s, 496 in the 90s, 71 at 100).
 
-- 2022/2023: 22,112 rows, 313 students
-- 2024/2025: 29,950 rows, 720 students
-- 2025/2026: 2,055 rows, 188 students (split across two session records)
+**2. Exam is nearly clean.** Only 2 rows exceed 60 (highest 71). Those are genuine sheet values needing correction.
 
-Per-workbook check (students found in the sheet, matched to the database, then checked for at least one result):
+**3. CA1-CA4 are effectively empty.** 7,409 rows carry a `ca1` value; not a single row has `ca2`, `ca3` or `ca4`, because every source sheet gives one combined CA figure per course.
 
-| Workbook | Students matched | Students still without results |
-|---|---|---|
-| EGC 2025/2026 Contact One | 184 | 0 |
-| EGC 2024/2025 complete | 273 | 0 |
-| Computer Science 2024/2025 L3 | 252 | 0 |
-| Hausa DE 2022/2023 | 124 | 0 |
-| Arabic (4 files) | 39-99 each | 0 |
-| Business Management 2024/2025 | 39 | 0 |
-| Islamic Studies DE 2022/2023 | 61 | 0 |
-| English 2022/2023 | 59 | 0 |
-| Sociology graduation lists (2 files) | 24 | 24 |
-| BSM graduation list | 39 | 0 |
+**4. 10,349 rows are 0/0 and graded F.** They came from cells the sheets fill with a literal `0` as a template placeholder, not from a real zero score. Spot-check of the Arabic workbook: the `100LF` sheet holds 663 zeros out of 765 numeric cells. Those Fs are dragging 1,254 students down to CGPA 0. Worst affected: Educational Psychology contacts 1/3/4 (3,254 rows), Arabic contacts 2-5 (2,781), Computer Science contact 4 (511), English contacts 1 and 6 (826).
 
-Only 5 sheet identifiers were not found in the database, and 2 of those are blank matric cells left in the sheets.
+**5. Headers.** 14 students have no name recorded. The matric-and-name-in-one-cell case is already handled by the matrix parser, but there is no fallback when the matric column carries no header at all, or when a header is spelled differently ("REG. NO", "ADM NO", "NAME/MATRIC").
 
-## The real remaining gaps
+## What I will do
 
-1. **Sociology (25 students, 0 results).** The only Sociology files are graduation lists — final CGPA and class of degree, no course-by-course scores. They belong in the graduation-list flow, not the result importer.
-2. **Educational Administration and Planning (469 students, 0 results)** and **Human Kinetics and Health Education (67 students, 0 results).** No workbook for either department exists in the uploads. Their results have to come from the departments before anything can be loaded.
-3. **Islamic Studies:** 155 students on record, 61 with results — the extra 94 came in through a register, not a score sheet.
-4. **166 results invisible to students:** 67 draft plus 99 submitted, never advanced through approval to published.
-5. **Duplicate session record:** two rows named "2025/2026 Academic Session", one with a trailing space, splitting that session's 2,055 results across both.
+**A. Stop the total from sitting in the CA column.**
+- Make `total_score` the authoritative figure for `total_only` rows, and blank their `ca_score` so no CA cell can ever read above 40. Grades and totals stay bit-for-bit identical — nothing is recomputed from a changed input.
+- Result sheets and exports show a single "TOTAL" figure for those rows with CA1-CA4 and EXAM shown as "-", clearly marked as a total-only record.
 
-## Proposed work
+**B. Enforce the 40/60 caps as real rules.**
+- Each of CA1-CA4 capped at 10, CA total capped at 40, EXAM capped at 60, TOTAL capped at 100 — enforced by a database check and by the upload validator.
+- The 2 exam rows above 60 are flagged as drafts for correction rather than silently clipped; no score is rewritten without your say-so.
 
-1. Load the three graduation lists (2022/2023 Sociology, 2024/2025 Sociology, 2024/2025 BSM) into the graduation-list flow so those students show a final CGPA and classification instead of an empty result page.
-2. Merge the duplicated 2025/2026 session: repoint the semesters on the trailing-space record to the clean one, then remove the orphan.
-3. Add a "Missing results" panel for Registry showing, per department and level, how many students have no result rows — so EAP, Human Kinetics and Sociology are visible as outstanding rather than silently blank.
-4. Surface the 67 draft / 99 submitted results in the approvals queue with a one-click "advance to published" for Registry, after showing which courses and students they cover.
-5. Re-run the chunked GPA/CGPA recalculation over the affected students once 1, 2 and 4 land.
+**C. Clear the false zeros.**
+- Re-read every 0/0 row against its source sheet. Where the source cell is a template placeholder, the row becomes a draft flagged INC with no score, so it stops counting as an F.
+- Where the sheet really shows a scored 0, it stays a published 0/F.
+- You get a report listing every row changed, by department and contact, before it is applied.
+- GPA and CGPA are then recomputed for the affected students — the 1,254 students at CGPA 0 should mostly resolve.
+
+**D. CA1-CA4 handling.**
+- Sheets that give one CA figure keep it in CA1 with CA2-CA4 blank; the CA total equals the sheet figure. Nothing is divided into four.
+- The result sheet, edit dialog, transcripts and PDF/DOCX exports show CA1, CA2, CA3, CA4, CA TOTAL, EXAM, TOTAL, GRADE with course codes across the top.
+- Staff can type CA2-CA4 by hand; the CA total then recalculates from the four components and the 10/40 caps apply.
+
+**E. Header tolerance on upload.**
+- Accept matric under any of: MATRIC, MATRIC NO, MATRIC NUMBER, REG NO, REG. NUMBER, ADM NO, or an unlabelled column whose values match the matric pattern.
+- Accept name split out or combined with matric in one cell, in either order.
+- When no header is found at all, columns are detected by content and the upload panel shows exactly what it assumed per column, with the rows loaded as drafts until confirmed.
 
 ## Technical details
 
-- Graduation lists go through `graduation_lists` / `graduation_list_entries` with `classify()` logic already present in `src/lib/results-archive.functions.ts`; no new score rows are created and no existing score is touched.
-- Session merge runs as one migration updating `semesters.session_id`, then deleting the empty session row.
-- The missing-results panel is a new server function next to `src/lib/results-archive.functions.ts` returning department/level counts, rendered on `/results-archive` as a collapsible card.
-- Draft/submitted advancement reuses the existing result-cycle transitions in `src/lib/result-cycle.functions.ts` so audit history is preserved.
+- Migration 1: `results` gains a check constraint on `ca1..ca4 <= 10`, `ca_score <= 40`, `exam_score <= 60`; `sync_ca_total` and `validate_result_scores` updated so `total_score` is preserved verbatim for `score_source = 'total_only'` and `ca_score` is nulled for those rows.
+- Migration 2: a one-time pass converting confirmed placeholder 0/0 rows to `status = 'draft'`, `status_code = 'INC'`, scores null, then `recompute_student_cgpa` / `recompute_semester_gpa` in chunks.
+- `admin_bulk_import_results` updated: placeholder zeros load as INC drafts instead of published Fs; out-of-cap values load as drafts flagged for correction.
+- `src/lib/sheet-import.ts`: header-synonym table plus content-based column inference in `parseMatrixTable`, with per-column assumptions returned as warnings.
+- `src/components/portal/OfficialResultSheet.tsx` and `src/lib/official-export.ts`: CA1-CA4 columns and the total-only presentation.
