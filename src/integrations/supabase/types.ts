@@ -858,6 +858,54 @@ export type Database = {
           },
         ]
       }
+      import_logs: {
+        Row: {
+          actor_id: string | null
+          batch_id: string
+          created_at: string
+          file_name: string | null
+          id: string
+          reasons: Json
+          result_id: string | null
+          rows_drafted: number
+          rows_imported: number
+          rows_read: number
+          rows_rejected: number
+          session_name: string | null
+          source: string
+        }
+        Insert: {
+          actor_id?: string | null
+          batch_id?: string
+          created_at?: string
+          file_name?: string | null
+          id?: string
+          reasons?: Json
+          result_id?: string | null
+          rows_drafted?: number
+          rows_imported?: number
+          rows_read?: number
+          rows_rejected?: number
+          session_name?: string | null
+          source?: string
+        }
+        Update: {
+          actor_id?: string | null
+          batch_id?: string
+          created_at?: string
+          file_name?: string | null
+          id?: string
+          reasons?: Json
+          result_id?: string | null
+          rows_drafted?: number
+          rows_imported?: number
+          rows_read?: number
+          rows_rejected?: number
+          session_name?: string | null
+          source?: string
+        }
+        Relationships: []
+      }
       import_payloads: {
         Row: {
           created_at: string
@@ -1878,6 +1926,15 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      log_import_event: {
+        Args: {
+          _reasons: Json
+          _result_id: string
+          _rows_rejected?: number
+          _source: string
+        }
+        Returns: undefined
       }
       matriculate_application: {
         Args: { _application_id: string }
