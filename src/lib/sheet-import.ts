@@ -148,7 +148,11 @@ function buildGroups(header: string[]): Group[] {
   for (let c = 0; c < header.length; c++) {
     const key = scoreKey(header[c]);
     if (!key) continue;
-    if (!current || current.cols[key] !== undefined) {
+    const startsNewCourse =
+      key.startsWith("ca") &&
+      current !== null &&
+      (current.cols.exam !== undefined || current.cols.total !== undefined);
+    if (!current || current.cols[key] !== undefined || startsNewCourse) {
       current = { start: c, cols: {} };
       groups.push(current);
     }
