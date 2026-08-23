@@ -59,6 +59,7 @@ export const runBulkResultImport = createServerFn({ method: "POST" })
     session_name: string;
     publish?: boolean;
     dry_run: boolean;
+    file_name?: string | null;
     rows: ImportRow[];
   }) => {
     const name = (input.session_name ?? "").trim();
