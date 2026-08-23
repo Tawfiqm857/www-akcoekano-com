@@ -73,7 +73,8 @@ function BulkResultsPage() {
   });
 
   const commit = useMutation({
-    mutationFn: () => runFn({ data: { session_name: sessionName, publish, dry_run: false, rows } }),
+    mutationFn: () =>
+      runFn({ data: { session_name: sessionName, publish, dry_run: false, file_name: fileName, rows } }),
     onSuccess: (r) => {
       setCommitted(r);
       toast.success(`Imported ${r.results_created + r.results_updated} results`);
