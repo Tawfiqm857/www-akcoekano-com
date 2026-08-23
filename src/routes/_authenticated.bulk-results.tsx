@@ -129,16 +129,29 @@ function BulkResultsPage() {
           const { rows: parsed, warnings } = parseMatrixTable(t.table, t.name);
           if (parsed.length === 0) continue;
           all.push(
-            ...parsed.map<ImportRow>((r) => ({
-              matric_number: r.matric_number,
-              course_code: r.course_code,
-              credit_units: r.credit_units,
-              contact_no: r.contact_no,
-              ca: r.ca,
-              ca1: r.ca,
-              exam: r.exam,
-              status_code: r.status_code,
-            })),
+            ...parsed.map<ImportRow>((r) => {
+              const base = {
+                matric_number: r.matric_number,
+                course_code: r.course_code,
+                credit_units: r.credit_units,
+                contact_no: r.contact_no,
+                status_code: r.status_code,
+              };
+              // A sheet giving only a TOTAL keeps that figure whole — never split
+              // into a CA that would breach the 40-mark cap.
+              if (r.ca === null && r.exam === null && r.total !== null) {
+                return { ...base, score: r.total };
+              }
+              return {
+                ...base,
+                ca: r.ca,
+                ca1: r.ca1,
+                ca2: r.ca2,
+                ca3: r.ca3,
+                ca4: r.ca4,
+                exam: r.exam,
+              };
+            }),
           );
           warns.push(...warnings.map(tag));
           continue;

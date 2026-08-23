@@ -82,11 +82,18 @@ export type MatrixRow = {
   credit_units: number | null;
   contact_no: number | null;
   ca: number | null;
+  ca1: number | null;
+  ca2: number | null;
+  ca3: number | null;
+  ca4: number | null;
   exam: number | null;
+  total: number | null;
   status_code: string | null;
 };
 
 const MATRIC_RE = /([A-Z]{3,}\s*\/[A-Z0-9]{2,}[A-Z0-9/\s.-]*\/\s*\d{2,})/i;
+/** Looser fallback for sheets whose matric cells lost their slashes, e.g. "AKCOE2022ISS001". */
+const MATRIC_LOOSE_RE = /\b([A-Z]{2,}[A-Z0-9./-]*\d{2,}[A-Z0-9./-]*)\b/i;
 
 function toNum(v: unknown): number | null {
   let s = (v ?? "").toString().trim();
@@ -102,12 +109,56 @@ function rowText(row: string[] | undefined): string {
   return (row ?? []).join(" ").toUpperCase();
 }
 
+type ScoreKey = "ca" | "ca1" | "ca2" | "ca3" | "ca4" | "exam" | "total";
+
+/**
+ * Maps a score-column header to a component key, tolerating the many spellings
+ * real sheets use ("C.A", "CAT 1", "EXAMS", "TOT.", "GRAND TOTAL", …).
+ */
+function scoreKey(cell: unknown): ScoreKey | null {
+  const s = (cell ?? "").toString().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (!s) return null;
+  const numbered = s.match(/^CA?T?([1-4])$/) ?? s.match(/^CA([1-4])$/) ?? s.match(/^TEST([1-4])$/);
+  if (numbered) return `ca${numbered[1]}` as ScoreKey;
+  if (["CA", "CAT", "CAS", "CASCORE", "CATOTAL", "TESTS", "TEST", "CONTINUOUSASSESSMENT", "CONTASSESSMENT"].includes(s)) return "ca";
+  if (s.startsWith("EXAM") || s === "EXM" || s === "THEORY") return "exam";
+  if (["TOTAL", "TOT", "TOTALSCORE", "GRANDTOTAL", "AGG", "AGGREGATE", "SCORE"].includes(s)) return "total";
+  return null;
+}
+
+function headerRowIndex(table: string[][]): number {
+  return table.findIndex((r) => {
+    const keys = new Set((r ?? []).map(scoreKey).filter(Boolean) as ScoreKey[]);
+    const hasCa = [...keys].some((k) => k.startsWith("ca"));
+    return hasCa && (keys.has("exam") || keys.has("total"));
+  });
+}
+
 /** True when the table looks like the wide matrix layout rather than a flat list. */
 export function looksLikeMatrix(table: string[][]): boolean {
-  return table.some(
-    (r) => r.some((c) => (c ?? "").trim().toUpperCase() === "CA") &&
-      r.some((c) => (c ?? "").trim().toUpperCase() === "EXAM"),
-  );
+  return headerRowIndex(table) >= 0;
+}
+
+type Group = { start: number; cols: Partial<Record<ScoreKey, number>> };
+
+/** Splits the score header row into one column group per course. */
+function buildGroups(header: string[]): Group[] {
+  const groups: Group[] = [];
+  let current: Group | null = null;
+  for (let c = 0; c < header.length; c++) {
+    const key = scoreKey(header[c]);
+    if (!key) continue;
+    const startsNewCourse =
+      key.startsWith("ca") &&
+      current !== null &&
+      (current.cols.exam !== undefined || current.cols.total !== undefined);
+    if (!current || current.cols[key] !== undefined || startsNewCourse) {
+      current = { start: c, cols: {} };
+      groups.push(current);
+    }
+    current.cols[key] = c;
+  }
+  return groups;
 }
 
 /**
@@ -122,21 +173,13 @@ export function parseMatrixTable(
   const warnings: string[] = [];
   const up = (v: unknown) => (v ?? "").toString().trim().toUpperCase();
 
-  const headerIdx = table.findIndex(
-    (r) => r.some((c) => up(c) === "CA") && r.some((c) => up(c) === "EXAM"),
-  );
+  const headerIdx = headerRowIndex(table);
   if (headerIdx < 0) return { rows: [], warnings: ["No CA / EXAM header row found"] };
   const header = table[headerIdx];
 
-  // Column groups: every column labelled CA starts a triplet.
-  const groups: { ca: number; exam: number | null; total: number | null }[] = [];
-  for (let c = 0; c < header.length; c++) {
-    if (up(header[c]) !== "CA") continue;
-    const exam = up(header[c + 1]) === "EXAM" ? c + 1 : null;
-    const total = up(header[c + 2]) === "TOTAL" ? c + 2 : null;
-    groups.push({ ca: c, exam, total });
-  }
+  const groups = buildGroups(header);
   if (groups.length === 0) return { rows: [], warnings: ["No CA columns found"] };
+  const firstScoreCol = groups[0].start;
 
   // Rows above the header carry the course code / credit unit / status bands.
   const above = table.slice(0, headerIdx);
@@ -147,14 +190,14 @@ export function parseMatrixTable(
     return -1;
   };
 
-  const unitRow = findBand("C/UNIT", "CREDIT UNIT", "C/UNITS", "CU");
+  const unitRow = findBand("C/UNIT", "CREDIT UNIT", "C/UNITS", "CU", "UNIT", "UNITS");
   const statusRow = findBand("STATUS", "COURSE STATUS");
   // Course-code band: the last row above the header that has a value in the
-  // first CA column and is not the unit or status band.
+  // first score column and is not the unit or status band.
   let codeRow = -1;
   for (let i = above.length - 1; i >= 0; i--) {
     if (i === unitRow || i === statusRow) continue;
-    if ((above[i]?.[groups[0].ca] ?? "").toString().trim() !== "") { codeRow = i; break; }
+    if ((above[i]?.[firstScoreCol] ?? "").toString().trim() !== "") { codeRow = i; break; }
   }
   if (codeRow < 0) return { rows: [], warnings: ["Could not find the course-code header row"] };
 
@@ -184,35 +227,43 @@ export function parseMatrixTable(
 
   const courses = groups.map((g) => ({
     ...g,
-    code: (table[codeRow]?.[g.ca] ?? "").toString().replace(/\s+/g, "").toUpperCase(),
-    units: unitRow >= 0 ? toNum(table[unitRow]?.[g.ca]) : null,
-    status: statusRow >= 0 ? up(table[statusRow]?.[g.ca]) || null : null,
+    code: (table[codeRow]?.[g.start] ?? "").toString().replace(/\s+/g, "").toUpperCase(),
+    units: unitRow >= 0 ? toNum(table[unitRow]?.[g.start]) : null,
+    status: statusRow >= 0 ? up(table[statusRow]?.[g.start]) || null : null,
   })).filter((c) => {
     // Blank template columns carry "0" or nothing instead of a real course code.
     if (!c.code || !/[A-Z]/.test(c.code)) return false;
     return true;
   });
+  if (courses.length === 0) return { rows: [], warnings: ["No course codes found above the score columns"] };
 
   const rows: MatrixRow[] = [];
   let unreadable = 0;
+  let loose = 0;
   let blankScores = 0;
 
   for (let i = headerIdx + 1; i < table.length; i++) {
     const r = table[i];
-    // Identity columns only: anything to the left of the first CA column that
+    // Identity columns only: anything to the left of the first score column that
     // still reads like text (the S/N, MAX. CONT. and CONT. SPEN cells are numeric).
-    const joined = r
-      .slice(0, groups[0].ca)
-      .filter((c) => /[A-Za-z]/.test(c ?? ""))
-      .join(" ");
-    const m = joined.match(MATRIC_RE);
+    const identity = r.slice(0, firstScoreCol);
+    const joined = identity.filter((c) => /[A-Za-z]/.test(c ?? "")).join(" ");
+    let m = joined.match(MATRIC_RE);
     if (!m) {
-      if (r.slice(groups[0].ca).some((c) => toNum(c) !== null)) unreadable++;
-      continue;
+      // Header-less or slash-less matric cells: accept a token carrying both
+      // letters and at least two digits before giving up on the row.
+      const looseHit = joined.match(MATRIC_LOOSE_RE);
+      const hasScores = r.slice(firstScoreCol).some((c) => toNum(c) !== null);
+      if (looseHit && hasScores) { m = looseHit; loose++; }
+      else {
+        if (hasScores) unreadable++;
+        continue;
+      }
     }
     const matric = m[1].replace(/\s+/g, "").toUpperCase();
     const name = joined
       .replace(MATRIC_RE, "")
+      .replace(MATRIC_LOOSE_RE, "")
       .replace(/_+/g, " ")
       .replace(/^\s*\d+\s*/, "")
       .replace(/\s+\d+(\s+\d+)*\s*$/, "")
@@ -220,10 +271,17 @@ export function parseMatrixTable(
       .trim() || null;
 
     for (const c of courses) {
-      const ca = toNum(r[c.ca]);
-      const exam = c.exam !== null ? toNum(r[c.exam]) : null;
-      if (ca === null && exam === null) continue; // course not taken by this student
-      if (exam === null) blankScores++;
+      const at = (k: ScoreKey) => (c.cols[k] !== undefined ? toNum(r[c.cols[k]!]) : null);
+      const ca1 = at("ca1"), ca2 = at("ca2"), ca3 = at("ca3"), ca4 = at("ca4");
+      const caCombined = at("ca");
+      const exam = at("exam");
+      const total = at("total");
+      const parts = [ca1, ca2, ca3, ca4];
+      const ca: number | null = parts.some((p) => p !== null)
+        ? parts.reduce((s: number, p) => s + (p ?? 0), 0)
+        : caCombined;
+      if (ca === null && exam === null && total === null) continue; // course not taken
+      if (exam === null && ca !== null) blankScores++;
       rows.push({
         matric_number: matric,
         student_name: name,
@@ -231,12 +289,38 @@ export function parseMatrixTable(
         credit_units: c.units,
         contact_no: contact ?? 1,
         ca,
+        ca1: parts.some((p) => p !== null) ? ca1 : caCombined,
+        ca2, ca3, ca4,
         exam,
-        status_code: ca === null && exam === null ? "INC" : "OK",
+        total,
+        status_code: "OK",
       });
     }
   }
 
+  // Blank template columns: a course where every single student scores nothing
+  // is an empty column on the source sheet, not a college-wide zero. Those rows
+  // import as incomplete drafts instead of counting as failures.
+  const byCourse = new Map<string, MatrixRow[]>();
+  for (const r of rows) {
+    const list = byCourse.get(r.course_code) ?? [];
+    list.push(r);
+    byCourse.set(r.course_code, list);
+  }
+  for (const [code, list] of byCourse) {
+    const allZero = list.every(
+      (r) => (r.ca ?? 0) === 0 && (r.exam ?? 0) === 0 && (r.total ?? 0) === 0,
+    );
+    if (!allZero) continue;
+    for (const r of list) {
+      r.ca = null; r.ca1 = null; r.ca2 = null; r.ca3 = null; r.ca4 = null;
+      r.exam = null; r.total = null;
+      r.status_code = "INC";
+    }
+    warnings.push(`${code}: every score in that column was blank or zero — ${list.length} entr${list.length === 1 ? "y" : "ies"} imported as incomplete drafts, not as failures`);
+  }
+
+  if (loose) warnings.push(`${loose} row(s) had an unlabelled or slash-less matric number — read from the identity column, please verify`);
   if (unreadable) warnings.push(`${unreadable} scored row(s) had no readable matric number and were skipped`);
   if (blankScores) warnings.push(`${blankScores} entr(y/ies) have a CA score but no exam score — imported exactly as written`);
   if (unitRow < 0) warnings.push("No C/UNIT band found — credit units fall back to the existing course record");
