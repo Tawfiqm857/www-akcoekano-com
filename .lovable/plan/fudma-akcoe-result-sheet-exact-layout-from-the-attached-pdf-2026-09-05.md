@@ -4,7 +4,7 @@ Rebuild the official result sheet so its structure matches the uploaded sheet ce
 
 ## Header block above the table
 
-Centred college crest and title lines ("FEDERAL UNIVERSITY DUTSIN-MA, P.M.B. 5001 KATSINA STATE" and "AFFILIATED COLLEGES OF EDUCATION EXAMINATION RESULT SHEET"), then labelled fields on the same lines as the reference: Institution, Department, Programme of Study, then Session / Level / Semester on one line. Every value comes from the records already stored for that sheet; a field with no stored value prints as a blank rule, exactly like the form.
+Centred college crest and title lines using the college name and adress, then labelled fields on the same lines as the reference: Institution, Department, Programme of Study, then Session / Level / Semester on one line. Every value comes from the records already stored for that sheet; a field with no stored value prints as a blank rule, exactly like the form.
 
 ## Table structure (3-row grouped header)
 

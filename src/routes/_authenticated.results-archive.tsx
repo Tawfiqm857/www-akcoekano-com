@@ -269,7 +269,7 @@ function ResultsArchivePage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
           {view === "official"
-            ? "Official college sheet — one row per student, course codes as column headers, with TCR, TCE, TGP, GPA and CGPA."
+            ? "Official FUDMA sheet — one row per student, grouped headers for credit, semester courses, current, previous and cumulative figures, and remark."
             : view === "student"
               ? "Grouped by department and level — each student's complete result set is shown together before the next student."
               : "Grouped by department and level — each course sheet lists every registered student."}
@@ -312,7 +312,7 @@ function ResultsArchivePage() {
           No result records match these filters.
         </CardContent></Card>
       ) : view === "official" ? (
-        <OfficialResultSheetGroup rows={filtered} canManageColumns={canEdit} />
+        <OfficialResultSheetGroup rows={filtered} historyRows={rows} canManageColumns={canEdit} />
       ) : view === "student" ? (
         <Accordion type="multiple" className="space-y-3">
           {byStudent.map((d) => (

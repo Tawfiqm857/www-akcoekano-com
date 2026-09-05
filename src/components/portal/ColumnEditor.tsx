@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
@@ -12,12 +14,9 @@ import {
 } from "@/components/ui/dialog";
 import { ArrowDown, ArrowUp, Loader2, RotateCcw, Save } from "lucide-react";
 import {
-  ALL_COMPONENTS,
-  COMPONENT_LABELS,
   DEFAULT_LAYOUT,
   orderedCourses,
   sheetScopeLabel,
-  type ComponentKey,
   type OfficialSheet,
   type SheetLayout,
 } from "@/lib/official-sheet";
@@ -25,9 +24,10 @@ import {
 /**
  * On-screen column editor for one official sheet (department + level +
  * semester). Course codes come from the loaded sheet itself — never from a
- * template — and only visibility and order can change here; no score is
- * touched.
+ * template — and only the credit allowances, visibility and order can change
+ * here; no score is touched.
  */
+
 export function ColumnEditor({
   sheet,
   layout,
@@ -51,7 +51,8 @@ export function ColumnEditor({
   useEffect(() => {
     if (open) {
       setDraft({
-        components: layout.components,
+        maxStd: layout.maxStd,
+        open: layout.open,
         hiddenCourses: layout.hiddenCourses,
         courseOrder: orderedCourses(sheet, { ...layout, hiddenCourses: [] }).map((c) => c.code),
       });
@@ -78,15 +79,9 @@ export function ColumnEditor({
     }));
   };
 
-  const toggleComponent = (key: ComponentKey) => {
-    setDraft((d) => {
-      const has = d.components.includes(key);
-      const components = has
-        ? d.components.filter((c) => c !== key)
-        : ALL_COMPONENTS.filter((c) => c === key || d.components.includes(c));
-      if (components.length === 0) return d; // at least one score column must stay
-      return { ...d, components };
-    });
+  const setCredit = (field: "maxStd" | "open", raw: string) => {
+    const value = raw.trim() === "" ? null : Number(raw);
+    setDraft((d) => ({ ...d, [field]: value !== null && Number.isFinite(value) ? value : null }));
   };
 
   const visibleCount = draft.courseOrder.filter((c) => !draft.hiddenCourses.includes(c)).length;
@@ -104,30 +99,37 @@ export function ColumnEditor({
 
         <div className="space-y-5">
           <section className="space-y-2">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-medium">Score columns</h3>
-              <Badge variant="secondary">{draft.components.length} shown per course</Badge>
-            </div>
-            <div className="grid grid-cols-2 gap-1 sm:grid-cols-4">
-              {ALL_COMPONENTS.map((key) => (
-                <label
-                  key={key}
-                  className="flex cursor-pointer items-center gap-2 rounded-md border px-2 py-1.5 text-sm hover:bg-accent"
-                >
-                  <Checkbox
-                    checked={draft.components.includes(key)}
-                    onCheckedChange={() => toggleComponent(key)}
-                  />
-                  {COMPONENT_LABELS[key]}
-                </label>
-              ))}
+            <h3 className="text-sm font-medium">Credit block</h3>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="max-std">Max std (credit units)</Label>
+                <Input
+                  id="max-std"
+                  inputMode="numeric"
+                  placeholder="Leave blank"
+                  value={draft.maxStd ?? ""}
+                  onChange={(e) => setCredit("maxStd", e.target.value)}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="open-credit">Open (credit units)</Label>
+                <Input
+                  id="open-credit"
+                  inputMode="numeric"
+                  placeholder="Leave blank"
+                  value={draft.open ?? ""}
+                  onChange={(e) => setCredit("open", e.target.value)}
+                />
+              </div>
             </div>
             <p className="text-xs text-muted-foreground">
-              TCR, TCE, TGP, GPA and CGPA always print in the summary block on the right.
+              Printed in the CREDIT group. Left blank they stay empty on the sheet. The CURRENT,
+              PREVIOUS and CUMULATIVE groups and REMARK always print.
             </p>
           </section>
 
           <section className="space-y-2">
+
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-medium">Course columns</h3>
               <Badge variant="secondary">

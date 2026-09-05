@@ -47,6 +47,8 @@ export type ArchiveRow = {
   student_name: string;
   programme_id: string | null;
   programme_name: string | null;
+  /** Recorded academic standing of the student, printed as the sheet remark. */
+  standing: string;
 };
 
 export type ArchivePayload = {
@@ -104,7 +106,7 @@ const SELECT = `
     )
   ),
   student:students!inner(
-    id, matric_number, full_name, auth_user_id,
+    id, matric_number, full_name, auth_user_id, standing,
     programme:programmes(id, name)
   )
 `;
@@ -208,6 +210,7 @@ export const getResultsArchive = createServerFn({ method: "GET" })
         student_name: stu.full_name || nameByAuthId.get(stu.auth_user_id) || "—",
         programme_id: stu.programme?.id ?? null,
         programme_name: stu.programme?.name ?? null,
+        standing: stu.standing ?? "",
       };
     });
 

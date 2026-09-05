@@ -16,14 +16,17 @@ import { Download, FileText, Loader2, Printer, SlidersHorizontal } from "lucide-
 import akceLogo from "@/assets/akce-logo.asset.json";
 import type { ArchiveRow } from "@/lib/results-archive.functions";
 import {
-  COMPONENT_LABELS,
+  CURRENT_COLUMNS,
+  CUMULATIVE_COLUMNS,
   DEFAULT_LAYOUT,
+  PREVIOUS_COLUMNS,
   buildOfficialSheets,
-  cellValue,
+  courseCellValue,
   decodeLayout,
   encodeLayout,
   orderedCourses,
   sheetScopeLabel,
+  summaryValues,
   type OfficialSheet,
   type SheetCourse,
   type SheetLayout,
@@ -35,17 +38,27 @@ import { ColumnEditor } from "@/components/portal/ColumnEditor";
 export { buildOfficialSheets };
 export type { OfficialSheet };
 
+export const INSTITUTION = "Aminu Kano College of Education, Kano";
+export const AWARDING_BODY = "FEDERAL UNIVERSITY DUTSIN-MA";
+export const AWARDING_ADDRESS = "P.M.B. 5001 KATSINA STATE";
+export const SHEET_TITLE = "AFFILIATED COLLEGES OF EDUCATION EXAMINATION RESULT SHEET";
+
 const layoutKey = (sheet: OfficialSheet) =>
   `${sheet.department_id}|${sheet.level_id}|${sheet.semester_id}`;
 
+const blankRule = (value: string | null | undefined) => (value && value !== "—" ? value : "");
+
 export function OfficialResultSheetGroup({
   rows,
+  historyRows,
   canManageColumns,
 }: {
   rows: ArchiveRow[];
+  /** Every row the viewer can see, used for the PREVIOUS block. */
+  historyRows?: ArchiveRow[];
   canManageColumns: boolean;
 }) {
-  const sheets = useMemo(() => buildOfficialSheets(rows), [rows]);
+  const sheets = useMemo(() => buildOfficialSheets(rows, historyRows), [rows, historyRows]);
   const queryClient = useQueryClient();
   const listFn = useServerFn(listSheetLayouts);
   const saveFn = useServerFn(saveSheetLayout);
@@ -145,8 +158,8 @@ export function OfficialResultSheetGroup({
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
-          Official college sheet layout — {sheets.length} sheet{sheets.length === 1 ? "" : "s"} in view. Course
-          columns come from the uploaded sheet itself; scores are shown exactly as recorded.
+          Official examination result sheet — {sheets.length} sheet{sheets.length === 1 ? "" : "s"} in view. Course
+          columns come from the stored results themselves; scores print exactly as recorded.
         </p>
         <div className="flex flex-wrap gap-2">
           <DropdownMenu>
@@ -184,24 +197,30 @@ export function OfficialResultSheetGroup({
           <Card key={sheet.key} className="overflow-hidden">
             <div className="border-b bg-muted/40 px-4 py-3">
               <div className="flex flex-col items-center gap-1">
-                <img src={akceLogo.url} alt="Aminu Kano College of Education crest" className="h-14 w-14 object-contain" />
+                <img src={akceLogo.url} alt="College crest" className="h-14 w-14 object-contain" />
                 <div className="text-center font-serif text-sm font-bold uppercase tracking-wide text-primary">
-                  Aminu Kano College of Education
+                  {AWARDING_BODY}
                 </div>
-                <div className="text-center text-xs text-muted-foreground">
-                  In affiliation with Federal University Dutsin-Ma · Office of the Examinations Officer
-                </div>
+                <div className="text-center text-[11px] text-muted-foreground">{AWARDING_ADDRESS}</div>
                 <div className="text-center text-[11px] font-semibold uppercase tracking-widest">
-                  Official Semester Result Sheet
+                  {SHEET_TITLE}
                 </div>
               </div>
+
+              <dl className="mx-auto mt-3 max-w-4xl space-y-1 text-xs">
+                <Field label="Institution" value={INSTITUTION} />
+                <Field label="Department" value={blankRule(sheet.department_name)} />
+                <Field label="Programme of Study" value={blankRule(sheet.programme_name)} />
+                <div className="grid gap-1 sm:grid-cols-3">
+                  <Field label="Session" value={blankRule(sheet.session_name)} />
+                  <Field label="Level" value={blankRule(sheet.level_name)} />
+                  <Field label="Semester" value={blankRule(sheet.semester_label)} />
+                </div>
+              </dl>
+
               <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-xs">
-                <Badge variant="outline">Department: {sheet.department_name}</Badge>
-                {sheet.programme_name ? <Badge variant="outline">{sheet.programme_name}</Badge> : null}
-                <Badge variant="outline">{sheet.level_name}</Badge>
-                <Badge variant="outline">{sheet.session_name}</Badge>
-                <Badge variant="outline">{sheet.semester_label}</Badge>
                 <Badge variant="secondary">{sheet.students.length} students</Badge>
+                <Badge variant="outline">{courses.length} courses</Badge>
                 {saved.has(layoutKey(sheet)) ? <Badge variant="secondary">Custom columns</Badge> : null}
                 {editable ? (
                   <Button variant="outline" size="sm" className="h-6 px-2 text-xs" onClick={() => setEditing(sheet.key)}>
@@ -211,85 +230,108 @@ export function OfficialResultSheetGroup({
               </div>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-xs">
+            <div className="w-full overflow-x-auto">
+              <table className="w-max min-w-full border-collapse text-xs">
                 <thead>
+                  {/* Row 1 — group names above their sub-columns */}
                   <tr className="bg-muted/60">
-                    <th rowSpan={3} className="border px-2 py-1 text-left align-bottom">S/N</th>
-                    <th rowSpan={3} className="border px-2 py-1 text-left align-bottom">Matric number</th>
-                    <th rowSpan={3} className="border px-2 py-1 text-left align-bottom">Name of student</th>
-                    {courses.map((c) => (
-                      <th
-                        key={c.key}
-                        colSpan={layout.components.length}
-                        className="border px-2 py-1 text-center font-semibold"
-                        title={c.title}
-                      >
-                        {c.code}
-                      </th>
-                    ))}
-                    <th colSpan={5} className="border px-2 py-1 text-center">Summary</th>
+                    <th rowSpan={3} className="border px-2 py-1 text-center align-middle">S/N</th>
+                    <th rowSpan={3} className="border px-2 py-1 text-left align-middle">
+                      NAME &amp; MATRIC NUMBER
+                    </th>
+                    <th colSpan={2} className="border px-2 py-1 text-center">CREDIT</th>
+                    <th colSpan={Math.max(1, courses.length)} className="border px-2 py-1 text-center">
+                      SEMESTER COURSES
+                    </th>
+                    <th colSpan={4} className="border px-2 py-1 text-center">CURRENT</th>
+                    <th colSpan={4} className="border px-2 py-1 text-center">PREVIOUS</th>
+                    <th colSpan={4} className="border px-2 py-1 text-center">CUMULATIVE</th>
+                    <th rowSpan={3} className="border px-2 py-1 text-center align-middle">REMARK</th>
                   </tr>
+                  {/* Row 2 — sub-column names / course codes */}
                   <tr className="bg-muted/40">
-                    {courses.map((c) => (
-                      <th
-                        key={`${c.key}-cu`}
-                        colSpan={layout.components.length}
-                        className="border px-2 py-0.5 text-center text-[10px] font-normal text-muted-foreground"
-                      >
-                        {c.units} CU
-                      </th>
-                    ))}
-                    <th rowSpan={2} className="border px-2 py-1 text-center align-bottom">TCR</th>
-                    <th rowSpan={2} className="border px-2 py-1 text-center align-bottom">TCE</th>
-                    <th rowSpan={2} className="border px-2 py-1 text-center align-bottom">TGP</th>
-                    <th rowSpan={2} className="border px-2 py-1 text-center align-bottom">GPA</th>
-                    <th rowSpan={2} className="border px-2 py-1 text-center align-bottom">CGPA</th>
-                  </tr>
-                  <tr className="bg-muted/20">
-                    {courses.flatMap((c) =>
-                      layout.components.map((k) => (
-                        <th key={`${c.key}-${k}`} className="border px-1.5 py-0.5 text-center text-[10px] font-medium">
-                          {COMPONENT_LABELS[k]}
+                    <th className="border px-2 py-1 text-center">MAX STD</th>
+                    <th className="border px-2 py-1 text-center">OPEN</th>
+                    {courses.length === 0 ? (
+                      <th className="border px-2 py-1 text-center">—</th>
+                    ) : (
+                      courses.map((c) => (
+                        <th key={c.key} className="border px-2 py-1 text-center whitespace-nowrap" title={c.title}>
+                          {c.code}
                         </th>
-                      )),
+                      ))
                     )}
+                    {CURRENT_COLUMNS.map((c) => (
+                      <th key={`cur-${c}`} className="border px-2 py-1 text-center">{c}</th>
+                    ))}
+                    {PREVIOUS_COLUMNS.map((c) => (
+                      <th key={`prev-${c}`} className="border px-2 py-1 text-center">{c}</th>
+                    ))}
+                    {CUMULATIVE_COLUMNS.map((c) => (
+                      <th key={`cum-${c}`} className="border px-2 py-1 text-center">{c}</th>
+                    ))}
+                  </tr>
+                  {/* Row 3 — (CU) credit units under each course */}
+                  <tr className="bg-muted/20">
+                    <th className="border px-2 py-0.5 text-center text-[10px] font-normal text-muted-foreground">
+                      {layout.maxStd ?? ""}
+                    </th>
+                    <th className="border px-2 py-0.5 text-center text-[10px] font-normal text-muted-foreground">
+                      {layout.open ?? ""}
+                    </th>
+                    {courses.length === 0 ? (
+                      <th className="border px-2 py-0.5" />
+                    ) : (
+                      courses.map((c) => (
+                        <th
+                          key={`${c.key}-cu`}
+                          className="border px-2 py-0.5 text-center text-[10px] font-normal text-muted-foreground"
+                        >
+                          ({c.units || "CU"})
+                        </th>
+                      ))
+                    )}
+                    {Array.from({ length: 12 }, (_, i) => (
+                      <th key={`blank-${i}`} className="border px-2 py-0.5" />
+                    ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {sheet.students.map((s, i) => {
-                    const cgpa = sheet.cgpa.get(s.key);
-                    return (
-                      <tr key={s.key} className="odd:bg-background even:bg-muted/10">
-                        <td className="border px-2 py-1">{i + 1}</td>
-                        <td className="border px-2 py-1 font-mono whitespace-nowrap">{s.matric_number}</td>
-                        <td className="border px-2 py-1 whitespace-nowrap">{s.student_name}</td>
-                        {courses.flatMap((c) => {
-                          const row = s.byCourse.get(c.key);
-                          return layout.components.map((k) => (
-                            <td key={`${c.key}-${k}`} className="border px-1.5 py-1 text-center">
-                              {row ? cellValue(row, k) : ""}
-                            </td>
-                          ));
-                        })}
-                        <td className="border px-2 py-1 text-center">{s.tcr || ""}</td>
-                        <td className="border px-2 py-1 text-center">{s.tce || ""}</td>
-                        <td className="border px-2 py-1 text-center">{s.tgp ? s.tgp.toFixed(1) : ""}</td>
-                        <td className="border px-2 py-1 text-center font-semibold">
-                          {s.gpa === null ? "" : s.gpa.toFixed(2)}
+                  {sheet.students.map((s, i) => (
+                    <tr key={s.key} className="odd:bg-background even:bg-muted/10">
+                      <td className="border px-2 py-1 text-center tabular-nums">{i + 1}</td>
+                      <td className="border px-2 py-1 whitespace-nowrap">
+                        <div className="uppercase">{s.student_name}</div>
+                        <div className="font-mono text-[10px] text-muted-foreground">{s.matric_number}</div>
+                      </td>
+                      <td className="border px-2 py-1 text-center">{layout.maxStd ?? ""}</td>
+                      <td className="border px-2 py-1 text-center">{layout.open ?? ""}</td>
+                      {courses.length === 0 ? (
+                        <td className="border px-2 py-1" />
+                      ) : (
+                        courses.map((c) => (
+                          <td key={c.key} className="border px-2 py-1 text-center tabular-nums">
+                            {courseCellValue(s.byCourse.get(c.key))}
+                          </td>
+                        ))
+                      )}
+                      {summaryValues(s).map((v, k) => (
+                        <td
+                          key={`sum-${k}`}
+                          className={`border px-2 py-1 text-center tabular-nums ${(k + 1) % 4 === 0 ? "font-semibold" : ""}`}
+                        >
+                          {v}
                         </td>
-                        <td className="border px-2 py-1 text-center font-semibold">
-                          {cgpa === null || cgpa === undefined ? "" : cgpa.toFixed(2)}
-                        </td>
-                      </tr>
-                    );
-                  })}
+                      ))}
+                      <td className="border px-2 py-1 text-center whitespace-nowrap">{s.remark}</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
 
-            <div className="grid gap-4 border-t px-4 py-4 text-xs text-muted-foreground sm:grid-cols-4">
-              {["Examination Officer", "Head of Department", "Dean / Provost", "Registrar"].map((role) => (
+            <div className="grid gap-4 border-t px-4 py-4 text-xs text-muted-foreground sm:grid-cols-5">
+              {["Examination Officer", "Head of Department", "Dean of School", "Registrar", "Provost"].map((role) => (
                 <div key={role}>
                   <div className="h-8 border-b border-dashed" />
                   <div className="mt-1">{role} — sign &amp; date</div>
@@ -315,6 +357,15 @@ export function OfficialResultSheetGroup({
   );
 }
 
+function Field({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex min-w-0 items-baseline gap-2">
+      <dt className="whitespace-nowrap font-semibold uppercase">{label}:</dt>
+      <dd className="min-w-0 flex-1 truncate border-b border-dotted border-foreground/40">{value}</dd>
+    </div>
+  );
+}
+
 /* ---------- printable / A4 landscape version of the same sheet ---------- */
 
 function esc(v: unknown) {
@@ -336,74 +387,82 @@ export function printOfficialSheets(
     .map((sheet) => {
       const layout = resolveLayout(sheet);
       const courses: SheetCourse[] = orderedCourses(sheet, layout);
-      const span = layout.components.length;
+      const courseSpan = Math.max(1, courses.length);
+      const maxStd = layout.maxStd ?? "";
+      const open = layout.open ?? "";
       return `
       <section>
-        <div class="crest"><img src="${esc(logoSrc)}" alt="AKCOE"></div>
-        <h1>Aminu Kano College of Education</h1>
-        <div class="sub">In affiliation with Federal University Dutsin-Ma — Office of the Examinations Officer</div>
-        <div class="doc">Official Semester Result Sheet</div>
-        <div class="meta">
-          <span><b>Department:</b> ${esc(sheet.department_name)}</span>
-          ${sheet.programme_name ? `<span><b>Programme:</b> ${esc(sheet.programme_name)}</span>` : ""}
-          <span><b>Level:</b> ${esc(sheet.level_name)}</span>
-          <span><b>Session:</b> ${esc(sheet.session_name)}</span>
-          <span><b>Semester:</b> ${esc(sheet.semester_label)}</span>
+        <div class="crest"><img src="${esc(logoSrc)}" alt="crest"></div>
+        <h1>${esc(AWARDING_BODY)}</h1>
+        <div class="sub">${esc(AWARDING_ADDRESS)}</div>
+        <div class="doc">${esc(SHEET_TITLE)}</div>
+        <div class="fields">
+          <div><b>INSTITUTION:</b> <u>${esc(INSTITUTION)}</u></div>
+          <div><b>DEPARTMENT:</b> <u>${esc(blankRule(sheet.department_name))}</u></div>
+          <div><b>PROGRAMME OF STUDY:</b> <u>${esc(blankRule(sheet.programme_name))}</u></div>
+          <div class="triple">
+            <span><b>SESSION:</b> <u>${esc(blankRule(sheet.session_name))}</u></span>
+            <span><b>LEVEL:</b> <u>${esc(blankRule(sheet.level_name))}</u></span>
+            <span><b>SEMESTER:</b> <u>${esc(blankRule(sheet.semester_label))}</u></span>
+          </div>
         </div>
         <table>
           <thead>
             <tr>
-              <th rowspan="3">S/N</th><th rowspan="3">Matric number</th><th rowspan="3">Name of student</th>
-              ${courses.map((c) => `<th colspan="${span}">${esc(c.code)}</th>`).join("")}
-              <th colspan="5">Summary</th>
+              <th rowspan="3">S/N</th>
+              <th rowspan="3">NAME &amp; MATRIC NUMBER</th>
+              <th colspan="2">CREDIT</th>
+              <th colspan="${courseSpan}">SEMESTER COURSES</th>
+              <th colspan="4">CURRENT</th>
+              <th colspan="4">PREVIOUS</th>
+              <th colspan="4">CUMULATIVE</th>
+              <th rowspan="3">REMARK</th>
             </tr>
             <tr>
-              ${courses.map((c) => `<th colspan="${span}" class="cu">${esc(c.units)} CU</th>`).join("")}
-              <th rowspan="2">TCR</th><th rowspan="2">TCE</th><th rowspan="2">TGP</th>
-              <th rowspan="2">GPA</th><th rowspan="2">CGPA</th>
+              <th>MAX STD</th><th>OPEN</th>
+              ${courses.length ? courses.map((c) => `<th>${esc(c.code)}</th>`).join("") : "<th>&mdash;</th>"}
+              ${CURRENT_COLUMNS.map((c) => `<th>${c}</th>`).join("")}
+              ${PREVIOUS_COLUMNS.map((c) => `<th>${c}</th>`).join("")}
+              ${CUMULATIVE_COLUMNS.map((c) => `<th>${c}</th>`).join("")}
             </tr>
             <tr>
-              ${courses
-                .map((c) => layout.components.map((k) => `<th class="c">${esc(COMPONENT_LABELS[k])}</th>`).join(""))
-                .join("")}
+              <th class="cu">${esc(maxStd)}</th><th class="cu">${esc(open)}</th>
+              ${courses.length ? courses.map((c) => `<th class="cu">(${esc(c.units || "CU")})</th>`).join("") : "<th></th>"}
+              ${Array.from({ length: 12 }, () => "<th></th>").join("")}
             </tr>
           </thead>
           <tbody>
             ${sheet.students
-              .map((s, i) => {
-                const cgpa = sheet.cgpa.get(s.key);
-                return `<tr>
-                  <td>${i + 1}</td><td class="mono">${esc(s.matric_number)}</td><td>${esc(s.student_name)}</td>
-                  ${courses
-                    .map((c) => {
-                      const row = s.byCourse.get(c.key);
-                      return layout.components
-                        .map((k) => `<td class="c">${row ? esc(cellValue(row, k)) : ""}</td>`)
-                        .join("");
-                    })
-                    .join("")}
-                  <td class="c">${s.tcr || ""}</td>
-                  <td class="c">${s.tce || ""}</td>
-                  <td class="c">${s.tgp ? s.tgp.toFixed(1) : ""}</td>
-                  <td class="c b">${s.gpa === null ? "" : s.gpa.toFixed(2)}</td>
-                  <td class="c b">${cgpa === null || cgpa === undefined ? "" : cgpa.toFixed(2)}</td>
-                </tr>`;
-              })
+              .map(
+                (s, i) => `<tr>
+                  <td class="c">${i + 1}</td>
+                  <td><div class="nm">${esc(s.student_name)}</div><div class="mono">${esc(s.matric_number)}</div></td>
+                  <td class="c">${esc(maxStd)}</td><td class="c">${esc(open)}</td>
+                  ${
+                    courses.length
+                      ? courses.map((c) => `<td class="c">${esc(courseCellValue(s.byCourse.get(c.key)))}</td>`).join("")
+                      : "<td></td>"
+                  }
+                  ${summaryValues(s).map((v) => `<td class="c">${esc(v)}</td>`).join("")}
+                  <td class="c">${esc(s.remark)}</td>
+                </tr>`,
+              )
               .join("")}
           </tbody>
         </table>
         <div class="signs">
           <div><span></span>Examination Officer</div>
           <div><span></span>Head of Department</div>
-          <div><span></span>Dean / Provost</div>
+          <div><span></span>Dean of School</div>
           <div><span></span>Registrar</div>
+          <div><span></span>Provost</div>
         </div>
       </section>`;
     })
     .join("");
 
   win.document.write(`<!doctype html><html><head><meta charset="utf-8">
-  <title>AKCOE — Official Result Sheet (${sheets.map((s) => esc(sheetScopeLabel(s))).join("; ")})</title>
+  <title>Examination Result Sheet (${sheets.map((s) => esc(sheetScopeLabel(s))).join("; ")})</title>
   <style>
     @page{size:A4 landscape;margin:8mm;}
     body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:10px;}
@@ -413,19 +472,22 @@ export function printOfficialSheets(
     .crest img{height:46px;width:46px;object-fit:contain;}
     h1{font-family:Georgia,serif;font-size:15px;text-align:center;margin:0;text-transform:uppercase;}
     .sub{text-align:center;font-size:10px;color:#555;}
-    .doc{text-align:center;font-size:10px;font-weight:bold;text-transform:uppercase;letter-spacing:1px;margin:3px 0 5px;}
-    .meta{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;font-size:10px;margin-bottom:6px;}
-    table{border-collapse:collapse;width:100%;font-size:9px;}
+    .doc{text-align:center;font-size:10px;font-weight:bold;text-transform:uppercase;letter-spacing:1px;margin:3px 0 6px;}
+    .fields{font-size:10px;margin-bottom:6px;}
+    .fields div{margin-bottom:2px;}
+    .fields u{text-decoration:none;border-bottom:1px dotted #333;padding:0 40px 0 2px;}
+    .triple{display:flex;gap:24px;}
+    table{border-collapse:collapse;width:100%;font-size:9px;table-layout:auto;}
     thead{display:table-header-group;}
     tr{page-break-inside:avoid;}
-    th,td{border:1px solid #999;padding:2px 3px;}
+    th,td{border:1px solid #333;padding:2px 3px;}
     th{background:#eef1f5;text-align:center;}
     td{text-align:left;}
     td.c,th.c{text-align:center;}
     .cu{font-weight:normal;color:#555;}
-    .mono{font-family:'Courier New',monospace;white-space:nowrap;}
-    .b{font-weight:bold;}
-    .signs{display:flex;gap:18px;margin-top:22px;font-size:10px;}
+    .nm{text-transform:uppercase;}
+    .mono{font-family:'Courier New',monospace;font-size:8px;color:#444;white-space:nowrap;}
+    .signs{display:flex;gap:14px;margin-top:22px;font-size:10px;}
     .signs div{flex:1;}
     .signs span{display:block;border-bottom:1px dashed #333;height:22px;margin-bottom:3px;}
   </style></head><body>${body}</body></html>`);
