@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
@@ -12,12 +14,9 @@ import {
 } from "@/components/ui/dialog";
 import { ArrowDown, ArrowUp, Loader2, RotateCcw, Save } from "lucide-react";
 import {
-  ALL_COMPONENTS,
-  COMPONENT_LABELS,
   DEFAULT_LAYOUT,
   orderedCourses,
   sheetScopeLabel,
-  type ComponentKey,
   type OfficialSheet,
   type SheetLayout,
 } from "@/lib/official-sheet";
@@ -25,9 +24,10 @@ import {
 /**
  * On-screen column editor for one official sheet (department + level +
  * semester). Course codes come from the loaded sheet itself — never from a
- * template — and only visibility and order can change here; no score is
- * touched.
+ * template — and only the credit allowances, visibility and order can change
+ * here; no score is touched.
  */
+
 export function ColumnEditor({
   sheet,
   layout,
