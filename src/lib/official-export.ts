@@ -1,67 +1,89 @@
 /**
- * PDF and DOCX exports that reproduce the official AKCOE / FUDMA result sheet
- * exactly as it appears on screen: college crest, header block, course-code
- * column groups with credit units, the chosen score components per course,
- * the TCR / TCE / TGP / GPA / CGPA summary and the signature footer.
+ * PDF and DOCX exports that reproduce the official FUDMA / affiliated-college
+ * examination result sheet exactly as it appears on screen: crest, awarding
+ * body, labelled information block, the three-row grouped header (CREDIT,
+ * SEMESTER COURSES, CURRENT, PREVIOUS, CUMULATIVE, REMARK) and the signature
+ * footer.
  *
- * Both formats read the same column model, so the downloaded file and the
- * on-screen sheet always match. No score is recomputed here.
+ * Both formats read the same column model as the screen table, so the
+ * downloaded file and the on-screen sheet always match. No score is recomputed.
  */
 
 import akceLogo from "@/assets/akce-logo.asset.json";
 import {
-  COMPONENT_LABELS,
-  SUMMARY_COLUMNS,
-  cellValue,
+  CURRENT_COLUMNS,
+  CUMULATIVE_COLUMNS,
+  PREVIOUS_COLUMNS,
+  courseCellValue,
   orderedCourses,
   sheetScopeLabel,
+  summaryValues,
   type OfficialSheet,
   type SheetLayout,
 } from "@/lib/official-sheet";
 import { downloadBlob, downloadZip, safeName } from "@/lib/bulk-export";
 
-const COLLEGE = "AMINU KANO COLLEGE OF EDUCATION";
-const AFFILIATION = "In affiliation with Federal University Dutsin-Ma — Office of the Examinations Officer";
-const SIGNATORIES = ["Examination Officer", "Head of Department", "Dean / Provost", "Registrar"];
+const AWARDING_BODY = "FEDERAL UNIVERSITY DUTSIN-MA";
+const AWARDING_ADDRESS = "P.M.B. 5001 KATSINA STATE";
+const SHEET_TITLE = "AFFILIATED COLLEGES OF EDUCATION EXAMINATION RESULT SHEET";
+const INSTITUTION = "Aminu Kano College of Education, Kano";
+const SIGNATORIES = [
+  "Examination Officer",
+  "Head of Department",
+  "Dean of School",
+  "Registrar",
+  "Provost",
+];
+const SUMMARY_LABELS = [...CURRENT_COLUMNS, ...PREVIOUS_COLUMNS, ...CUMULATIVE_COLUMNS];
 
 export type SheetLayoutResolver = (sheet: OfficialSheet) => SheetLayout;
 
 type SheetGrid = {
   scope: string;
-  courseHeaders: { code: string; units: number; span: number }[];
-  componentLabels: string[];
+  institution: string;
+  department: string;
+  programme: string;
+  session: string;
+  level: string;
+  semester: string;
+  courseHeaders: { code: string; units: string }[];
+  maxStd: string;
+  open: string;
   body: string[][];
   studentCount: number;
 };
 
+const blank = (v: string | null | undefined) => (v && v !== "—" ? v : "");
+
 /** Flatten one sheet into the exact grid printed by both exporters. */
 function buildGrid(sheet: OfficialSheet, layout: SheetLayout): SheetGrid {
   const courses = orderedCourses(sheet, layout);
-  const components = layout.components;
+  const maxStd = layout.maxStd === null ? "" : String(layout.maxStd);
+  const open = layout.open === null ? "" : String(layout.open);
 
-  const body = sheet.students.map((s, i) => {
-    const cgpa = sheet.cgpa.get(s.key);
-    const scores = courses.flatMap((c) => {
-      const row = s.byCourse.get(c.key);
-      return components.map((k) => (row ? cellValue(row, k) : ""));
-    });
-    return [
-      String(i + 1),
-      s.matric_number,
-      s.student_name.toUpperCase(),
-      ...scores,
-      s.tcr ? String(s.tcr) : "",
-      s.tce ? String(s.tce) : "",
-      s.tgp ? s.tgp.toFixed(1) : "",
-      s.gpa === null ? "" : s.gpa.toFixed(2),
-      cgpa === null || cgpa === undefined ? "" : cgpa.toFixed(2),
-    ];
-  });
+  const body = sheet.students.map((s, i) => [
+    String(i + 1),
+    `${s.student_name.toUpperCase()}\n${s.matric_number}`,
+    maxStd,
+    open,
+    ...(courses.length ? courses.map((c) => courseCellValue(s.byCourse.get(c.key))) : [""]),
+    ...summaryValues(s),
+    s.remark,
+  ]);
 
   return {
     scope: sheetScopeLabel(sheet),
-    courseHeaders: courses.map((c) => ({ code: c.code, units: c.units, span: components.length })),
-    componentLabels: courses.flatMap(() => components.map((k) => COMPONENT_LABELS[k])),
+    institution: INSTITUTION,
+    department: blank(sheet.department_name),
+    programme: blank(sheet.programme_name),
+    session: blank(sheet.session_name),
+    level: blank(sheet.level_name),
+    semester: blank(sheet.semester_label),
+    courseHeaders: courses.length
+      ? courses.map((c) => ({ code: c.code, units: `(${c.units || "CU"})` }))
+      : [{ code: "—", units: "" }],
+    maxStd,
+    open,
     body,
     studentCount: sheet.students.length,
   };
@@ -115,8 +137,8 @@ export async function buildOfficialSheetPdf(
 
     if (logo) {
       try {
-        pdf.addImage(logo.dataUrl, "JPEG", pageWidth / 2 - 18, y, 36, 36);
-        y += 40;
+        pdf.addImage(logo.dataUrl, "JPEG", pageWidth / 2 - 16, y, 32, 32);
+        y += 36;
       } catch {
         /* crest is decorative — never block the export */
       }
@@ -124,62 +146,85 @@ export async function buildOfficialSheetPdf(
 
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(13);
-    pdf.text(COLLEGE, pageWidth / 2, y, { align: "center" });
-    y += 13;
+    pdf.text(AWARDING_BODY, pageWidth / 2, y, { align: "center" });
+    y += 12;
     pdf.setFont("helvetica", "normal");
     pdf.setFontSize(8);
-    pdf.text(AFFILIATION, pageWidth / 2, y, { align: "center" });
+    pdf.text(AWARDING_ADDRESS, pageWidth / 2, y, { align: "center" });
     y += 12;
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(9.5);
-    pdf.text("OFFICIAL SEMESTER RESULT SHEET", pageWidth / 2, y, { align: "center" });
-    y += 12;
-    pdf.setFont("helvetica", "normal");
-    pdf.setFontSize(8.5);
-    pdf.text(
-      `${grid.scope}${sheet.programme_name ? ` · ${sheet.programme_name}` : ""} · ${grid.studentCount} student(s)`,
-      pageWidth / 2,
-      y,
-      { align: "center" },
-    );
-    y += 10;
+    pdf.text(SHEET_TITLE, pageWidth / 2, y, { align: "center" });
+    y += 14;
 
+    pdf.setFontSize(8);
+    const field = (label: string, value: string, x: number, width: number) => {
+      pdf.setFont("helvetica", "bold");
+      pdf.text(`${label}:`, x, y);
+      const labelWidth = pdf.getTextWidth(`${label}: `);
+      pdf.setFont("helvetica", "normal");
+      pdf.text(value, x + labelWidth, y);
+      pdf.setLineWidth(0.4);
+      pdf.line(x + labelWidth, y + 2, x + width, y + 2);
+    };
+
+    field("INSTITUTION", grid.institution, margin, pageWidth - margin);
+    y += 13;
+    field("DEPARTMENT", grid.department, margin, pageWidth - margin);
+    y += 13;
+    field("PROGRAMME OF STUDY", grid.programme, margin, pageWidth - margin);
+    y += 13;
+    const third = (pageWidth - margin * 2) / 3;
+    field("SESSION", grid.session, margin, margin + third - 12);
+    field("LEVEL", grid.level, margin + third, margin + third * 2 - 12);
+    field("SEMESTER", grid.semester, margin + third * 2, pageWidth - margin);
+    y += 8;
+
+    const courseSpan = grid.courseHeaders.length;
     const head = [
       [
         { content: "S/N", rowSpan: 3, styles: { valign: "middle" as const } },
-        { content: "Matric number", rowSpan: 3, styles: { valign: "middle" as const } },
-        { content: "Name of student", rowSpan: 3, styles: { valign: "middle" as const } },
-        ...grid.courseHeaders.map((c) => ({ content: c.code, colSpan: c.span })),
-        { content: "Summary", colSpan: SUMMARY_COLUMNS.length },
+        { content: "NAME & MATRIC NUMBER", rowSpan: 3, styles: { valign: "middle" as const } },
+        { content: "CREDIT", colSpan: 2 },
+        { content: "SEMESTER COURSES", colSpan: courseSpan },
+        { content: "CURRENT", colSpan: 4 },
+        { content: "PREVIOUS", colSpan: 4 },
+        { content: "CUMULATIVE", colSpan: 4 },
+        { content: "REMARK", rowSpan: 3, styles: { valign: "middle" as const } },
       ],
       [
+        { content: "MAX STD" },
+        { content: "OPEN" },
+        ...grid.courseHeaders.map((c) => ({ content: c.code })),
+        ...SUMMARY_LABELS.map((c) => ({ content: c })),
+      ],
+      [
+        { content: grid.maxStd, styles: { fontStyle: "normal" as const, fontSize: 6 } },
+        { content: grid.open, styles: { fontStyle: "normal" as const, fontSize: 6 } },
         ...grid.courseHeaders.map((c) => ({
-          content: `${c.units} CU`,
-          colSpan: c.span,
+          content: c.units,
           styles: { fontStyle: "normal" as const, fontSize: 6 },
         })),
-        ...SUMMARY_COLUMNS.map((c) => ({ content: c, rowSpan: 2, styles: { valign: "middle" as const } })),
+        ...SUMMARY_LABELS.map(() => ({ content: "" })),
       ],
-      grid.componentLabels.map((l) => ({ content: l })),
     ];
 
     autoTable(pdf, {
-      startY: y + 4,
+      startY: y + 6,
       margin: { left: margin, right: margin, bottom: 54 },
       head,
       body: grid.body,
       theme: "grid",
       showHead: "everyPage",
-      styles: { fontSize: 6.2, cellPadding: 1.6, overflow: "linebreak", lineColor: [130, 130, 130], lineWidth: 0.4 },
+      styles: { fontSize: 6.2, cellPadding: 1.6, overflow: "linebreak", lineColor: [60, 60, 60], lineWidth: 0.4 },
       headStyles: { fillColor: [238, 241, 245], textColor: 20, halign: "center", fontSize: 6.4 },
       bodyStyles: { textColor: 20 },
       columnStyles: {
-        0: { halign: "right", cellWidth: 18 },
-        1: { cellWidth: 74, font: "courier", fontSize: 5.8 },
-        2: { cellWidth: 92 },
+        0: { halign: "center", cellWidth: 18 },
+        1: { cellWidth: 118 },
       },
       didParseCell: (data: { section: string; column: { index: number }; cell: { styles: Record<string, unknown> } }) => {
-        if (data.section === "body" && data.column.index > 2) data.cell.styles.halign = "center";
+        if (data.section === "body" && data.column.index > 1) data.cell.styles.halign = "center";
       },
       didDrawPage: () => {
         pdf.setFont("helvetica", "normal");
@@ -225,7 +270,7 @@ export async function buildOfficialSheetDocx(
     AlignmentType, WidthType, ShadingType, BorderStyle, PageOrientation, VerticalAlign,
   } = docxMod;
 
-  const border = { style: BorderStyle.SINGLE, size: 2, color: "808080" };
+  const border = { style: BorderStyle.SINGLE, size: 2, color: "555555" };
   const borders = { top: border, bottom: border, left: border, right: border };
   // A4 landscape with 12mm margins: 16838 - 1360 = 15478 DXA of content.
   const CONTENT_WIDTH = 15478;
@@ -235,17 +280,27 @@ export async function buildOfficialSheetDocx(
   sheets.forEach((sheet, index) => {
     const layout = resolve(sheet);
     const grid = buildGrid(sheet, layout);
-    const scoreCols = grid.componentLabels.length;
-    const fixed = [520, 1750, 2400];
-    const summaryWidth = 560;
-    const remaining = CONTENT_WIDTH - fixed.reduce((a, b) => a + b, 0) - summaryWidth * SUMMARY_COLUMNS.length;
-    const scoreWidth = scoreCols > 0 ? Math.max(300, Math.floor(remaining / scoreCols)) : 0;
+    const courseCols = grid.courseHeaders.length;
+
+    const snWidth = 420;
+    const nameWidth = 2600;
+    const creditWidth = 620;
+    const summaryWidth = 520;
+    const remarkWidth = 900;
+    const remaining =
+      CONTENT_WIDTH - snWidth - nameWidth - creditWidth * 2 - summaryWidth * 12 - remarkWidth;
+    const courseWidth = Math.max(300, Math.floor(remaining / Math.max(1, courseCols)));
     const widths = [
-      ...fixed,
-      ...Array.from({ length: scoreCols }, () => scoreWidth),
-      ...SUMMARY_COLUMNS.map(() => summaryWidth),
+      snWidth,
+      nameWidth,
+      creditWidth,
+      creditWidth,
+      ...Array.from({ length: courseCols }, () => courseWidth),
+      ...Array.from({ length: 12 }, () => summaryWidth),
+      remarkWidth,
     ];
     const tableWidth = widths.reduce((a, b) => a + b, 0);
+    const sum = (from: number, count: number) => widths.slice(from, from + count).reduce((a, b) => a + b, 0);
 
     const mk = (
       text: string,
@@ -260,57 +315,57 @@ export async function buildOfficialSheetDocx(
         verticalAlign: VerticalAlign.CENTER,
         margins: { top: 20, bottom: 20, left: 40, right: 40 },
         shading: opts.head ? { fill: "EEF1F5", type: ShadingType.CLEAR, color: "auto" } : undefined,
-        children: [
-          new Paragraph({
-            alignment: opts.align === "left" ? AlignmentType.LEFT : AlignmentType.CENTER,
-            children: [new TextRun({ text, bold: opts.head, size: opts.small ? 11 : 13 })],
-          }),
-        ],
+        children: text.split("\n").map(
+          (line) =>
+            new Paragraph({
+              alignment: opts.align === "left" ? AlignmentType.LEFT : AlignmentType.CENTER,
+              children: [new TextRun({ text: line, bold: opts.head, size: opts.small ? 11 : 13 })],
+            }),
+        ),
       });
 
-    let cursor = 3;
-    const courseHeadCells = grid.courseHeaders.map((c) => {
-      const width = widths.slice(cursor, cursor + c.span).reduce((a, b) => a + b, 0);
-      cursor += c.span;
-      return { c, width };
-    });
-    const summaryStart = 3 + scoreCols;
+    const courseStart = 4;
+    const summaryStart = courseStart + courseCols;
+    const remarkIndex = summaryStart + 12;
 
     const headRow1 = new TableRow({
       tableHeader: true,
       children: [
         mk("S/N", widths[0], { head: true, rowSpan: 3 }),
-        mk("Matric number", widths[1], { head: true, rowSpan: 3 }),
-        mk("Name of student", widths[2], { head: true, rowSpan: 3 }),
-        ...courseHeadCells.map(({ c, width }) => mk(c.code, width, { head: true, colSpan: c.span })),
-        mk("Summary", summaryWidth * SUMMARY_COLUMNS.length, {
-          head: true,
-          colSpan: SUMMARY_COLUMNS.length,
-        }),
+        mk("NAME & MATRIC NUMBER", widths[1], { head: true, rowSpan: 3 }),
+        mk("CREDIT", sum(2, 2), { head: true, colSpan: 2 }),
+        mk("SEMESTER COURSES", sum(courseStart, courseCols), { head: true, colSpan: courseCols }),
+        mk("CURRENT", sum(summaryStart, 4), { head: true, colSpan: 4 }),
+        mk("PREVIOUS", sum(summaryStart + 4, 4), { head: true, colSpan: 4 }),
+        mk("CUMULATIVE", sum(summaryStart + 8, 4), { head: true, colSpan: 4 }),
+        mk("REMARK", widths[remarkIndex], { head: true, rowSpan: 3 }),
       ],
     });
 
     const headRow2 = new TableRow({
       tableHeader: true,
       children: [
-        ...courseHeadCells.map(({ c, width }) => mk(`${c.units} CU`, width, { head: true, colSpan: c.span, small: true })),
-        ...SUMMARY_COLUMNS.map((label, i) =>
-          mk(label, widths[summaryStart + i], { head: true, rowSpan: 2 }),
-        ),
+        mk("MAX STD", widths[2], { head: true, small: true }),
+        mk("OPEN", widths[3], { head: true, small: true }),
+        ...grid.courseHeaders.map((c, i) => mk(c.code, widths[courseStart + i], { head: true, small: true })),
+        ...SUMMARY_LABELS.map((label, i) => mk(label, widths[summaryStart + i], { head: true, small: true })),
       ],
     });
 
     const headRow3 = new TableRow({
       tableHeader: true,
-      children: grid.componentLabels.map((label, i) => mk(label, widths[3 + i], { head: true, small: true })),
+      children: [
+        mk(grid.maxStd, widths[2], { head: true, small: true }),
+        mk(grid.open, widths[3], { head: true, small: true }),
+        ...grid.courseHeaders.map((c, i) => mk(c.units, widths[courseStart + i], { head: true, small: true })),
+        ...SUMMARY_LABELS.map((_, i) => mk("", widths[summaryStart + i], { head: true, small: true })),
+      ],
     });
 
     const bodyRows = grid.body.map(
       (r) =>
         new TableRow({
-          children: r.map((v, i) =>
-            mk(v, widths[i], { align: i === 1 || i === 2 ? "left" : "center", small: true }),
-          ),
+          children: r.map((v, i) => mk(v, widths[i], { align: i === 1 ? "left" : "center", small: true })),
         }),
     );
 
@@ -323,35 +378,48 @@ export async function buildOfficialSheetDocx(
             new ImageRun({
               type: "jpg",
               data: logo.bytes,
-              transformation: { width: 52, height: 52 },
-              altText: { title: "AKCOE", description: "College crest", name: "AKCOE crest" },
+              transformation: { width: 46, height: 46 },
+              altText: { title: "Crest", description: "College crest", name: "crest" },
             }),
           ],
         }),
       );
     }
+    const fieldLine = (label: string, value: string) =>
+      new Paragraph({
+        spacing: { after: 40 },
+        children: [
+          new TextRun({ text: `${label}: `, bold: true, size: 16 }),
+          new TextRun({ text: value || "____________________", size: 16 }),
+        ],
+      });
+
     children.push(
       new Paragraph({
         alignment: AlignmentType.CENTER,
-        children: [new TextRun({ text: COLLEGE, bold: true, size: 26 })],
+        children: [new TextRun({ text: AWARDING_BODY, bold: true, size: 26 })],
       }),
       new Paragraph({
         alignment: AlignmentType.CENTER,
-        children: [new TextRun({ text: AFFILIATION, size: 16 })],
+        children: [new TextRun({ text: AWARDING_ADDRESS, size: 16 })],
       }),
       new Paragraph({
         alignment: AlignmentType.CENTER,
-        spacing: { before: 60 },
-        children: [new TextRun({ text: "OFFICIAL SEMESTER RESULT SHEET", bold: true, size: 20 })],
+        spacing: { before: 60, after: 120 },
+        children: [new TextRun({ text: SHEET_TITLE, bold: true, size: 20 })],
       }),
+      fieldLine("INSTITUTION", grid.institution),
+      fieldLine("DEPARTMENT", grid.department),
+      fieldLine("PROGRAMME OF STUDY", grid.programme),
       new Paragraph({
-        alignment: AlignmentType.CENTER,
         spacing: { after: 120 },
         children: [
-          new TextRun({
-            text: `${grid.scope}${sheet.programme_name ? ` · ${sheet.programme_name}` : ""} · ${grid.studentCount} student(s)`,
-            size: 16,
-          }),
+          new TextRun({ text: "SESSION: ", bold: true, size: 16 }),
+          new TextRun({ text: `${grid.session || "__________"}    `, size: 16 }),
+          new TextRun({ text: "LEVEL: ", bold: true, size: 16 }),
+          new TextRun({ text: `${grid.level || "__________"}    `, size: 16 }),
+          new TextRun({ text: "SEMESTER: ", bold: true, size: 16 }),
+          new TextRun({ text: grid.semester || "__________", size: 16 }),
         ],
       }),
       new Table({
@@ -373,7 +441,7 @@ export async function buildOfficialSheetDocx(
         rows: [
           new TableRow({
             children: SIGNATORIES.map(
-              (role, i) =>
+              (_role, i) =>
                 new TableCell({
                   borders: {
                     top: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
