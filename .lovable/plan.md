@@ -1,39 +1,40 @@
-# Result import integrity: correction re-imports, pre-publish checks, and an audit trail
+# FUDMA/AKCOE result sheet: exact layout from the attached PDF
 
-Measured against the live database before writing this plan.
+Rebuild the official result sheet so its structure matches the uploaded sheet cell for cell, on screen and in the downloadable PDF.
 
-## Where results stand today
+## Header block above the table
 
-- 54,504 result rows in total: **45,174 published**, **8,844 parked as draft**, 99 submitted.
-- Published rows are within the rules: highest CA total 40, highest exam 60, highest total 99. No published row breaches the 40/60/100 caps.
-- Of the published rows, 30,100 are total-only records (one figure from the sheet, no CA/exam split) and 15,074 carry a CA/exam split. 7,386 of the split rows have a CA1 value; no row anywhere has CA2, CA3 or CA4, because no source sheet supplied them.
-- The 8,844 drafts cover **457 students**: 7,457 are total-only rows flagged INC (placeholder zeros with no real score), 1,321 are split rows flagged INC, and 66 are rows whose exam or CA figure breached the caps (highest exam 71, highest CA 59) and were parked instead of published.
-- `import_logs` exists and is immutable and staff-read-only, but holds **0 rows** — no import has run since the guard was added, so nothing has been logged yet.
-- The upload screen already has a dry run and a validation report (matched/unmatched matrics, unknown matrics, duplicates, missing fields, breakdown by department/programme/level/course). It does **not** show score distributions, and there is no way to review or re-publish the parked drafts.
+Centred college crest and title lines ("FEDERAL UNIVERSITY DUTSIN-MA, P.M.B. 5001 KATSINA STATE" and "AFFILIATED COLLEGES OF EDUCATION EXAMINATION RESULT SHEET"), then labelled fields on the same lines as the reference: Institution, Department, Programme of Study, then Session / Level / Semester on one line. Every value comes from the records already stored for that sheet; a field with no stored value prints as a blank rule, exactly like the form.
 
-## What I will build
+## Table structure (3-row grouped header)
 
-**1. Distribution and score check across every result.**
-A one-off verification pass that confirms each published row sits under the right student, course, contact and semester, and that the score shown matches the sheet figure. Anything that does not line up — a row whose student and course belong to different departments, a duplicate of the same student/course/contact, or a score that cannot be reconciled — is listed for you and parked as a draft rather than silently altered. You get the list before anything moves.
+Row 1 — group names spanning their sub-columns: blank, blank, CREDIT (2), SEMESTER COURSES (one per course), CURRENT (4), PREVIOUS (4), CUMULATIVE (4), blank.
+Row 2 — S/N and NAME & MATRIC NUMBER (each spanning all three header rows), MAX STD, OPEN, one column per course showing the course code, then TCR, TCE, TQP, GPA, CCR, CCE, CGP, CGPA, CCR, CCE, CGP, CGPA, and REMARK (spanning all three rows).
+Row 3 — (CU) under each course column carrying that course's credit units; the credit and summary columns are blank on this row.
 
-**2. Correction re-import that only touches parked drafts.**
-A "correct and re-publish drafts" mode on the upload screen: you upload the fixed file, the system matches its rows to rows currently in draft only, and publishes just those. Published rows are never overwritten by this mode, so a corrected file can be re-uploaded safely as many times as needed. Rows in the file with no matching draft are reported as "nothing to correct" instead of creating new records.
+Course columns are dynamic: they are the courses actually present for that department, level and semester in the stored results, in the saved column order, not a fixed eight.
 
-**3. Pre-publish validation summary with mark distributions.**
-Before you press publish, the report gains a distribution panel for the uploaded file: CA1, CA2, CA3, CA4, CA total, exam and overall total each shown with count supplied, blank count, minimum, maximum, average and a band breakdown (0-9, 10-19, ... 90-100), plus a count of any figure that would breach its cap (CA component over 10, CA total over 40, exam over 60, total over 100) and a pass/fail line telling you whether the file is safe to publish.
+Each student is one numbered row: name and matric in one cell, the stored score for each course under its code, and the summary figures.
 
-**4. Immutable audit trail per uploaded file.**
-Every import — including dry runs, marked as such — records the file name, the person who uploaded it, the exact time, the session, row counts read/published/parked/rejected, and the per-row outcome with the reason for anything not published. The trail cannot be edited or deleted by anyone through the app, and each entry links back to the specific result rows it created or changed.
+## Where each figure comes from
 
-**5. Admin page to review the audit trail.**
-A new "Import logs" page for Registry, ICT Admin and Super Admin: a list of every import run with uploader, time, file and outcome counts; open one to see the rejection reasons grouped per student and per course; and drill into any offending row to see the exact CA1-CA4, exam and total figures the file supplied, with a link straight to that student's record. Filters by session, uploader, file and outcome, and a CSV export of the reasons.
+- MAX STD / OPEN: the maximum and open credit load for that level and semester as stored on the sheet layout; blank when not set.
+- Course cell: the score already stored for that student and course, printed as stored. Nothing is recomputed or clamped.
+- CURRENT: TCR = credits registered this semester, TCE = credits earned, TQP = quality points, GPA = the semester GPA already recorded.
+- PREVIOUS: the carried-forward totals up to (but excluding) this semester — credits registered, earned, points, and CGPA — taken from the student's recorded semester history.
+- CUMULATIVE: previous plus current, giving CCR, CCE, CGP and CGPA.
+- REMARK: the standing already recorded for that semester (e.g. Pass, Probation, Withdraw), blank when none.
 
-## Technical details
+## Screen and print behaviour
 
-- Migration: `import_logs` gains per-row detail (`row_no`, `matric_number`, `course_code`, `contact_no`, supplied `ca1..ca4`/`exam`/`total`, `outcome`, `reason`) written alongside the existing batch summary row, sharing `batch_id`; keep the existing deny-all INSERT/UPDATE/DELETE policies and staff-only SELECT, with writes done through `supabaseAdmin` inside handlers.
-- Migration: new `admin_correct_draft_results(_payload jsonb, _dry_run boolean)` security-definer routine matching payload rows to `results` where `status = 'draft'` on `(student, offering)`, applying scores through the existing `validate_result_scores` guard so cap breaches stay parked, then `recompute_semester_gpa`/`recompute_student_cgpa` for affected students. Published rows are excluded by the WHERE clause.
-- `src/lib/bulk-results.functions.ts`: extend `validateImportRows` to return a `distributions` block computed in the handler (no DB round-trip); add `runDraftCorrection` wrapping the new RPC; make `runBulkResultImport` write the batch row plus per-row detail with a client-generated `batch_id`.
-- `src/routes/_authenticated.bulk-results.tsx`: distribution panel in the report, plus a mode switch for "publish new rows" vs "correct parked drafts".
-- New `src/routes/_authenticated.import-logs.tsx` with a batch list, expandable reason groups, a row-level drill-down dialog, and CSV export via the existing `src/lib/csv.ts` helper; add it to `PortalShell` navigation for the three allowed roles.
-- New `src/lib/import-audit.functions.ts` for the log reads (role-gated the same way as the importer).
-- The verification pass in item 1 runs as a scripted audit against the database, producing a CSV list for review before any status change is applied.
+- On small screens the sheet scrolls sideways inside its own frame; columns are never dropped, stacked or shrunk to fit.
+- The PDF and Word downloads are generated from the same column model, so a printed sheet has the identical three-row grouped header, the same course columns in the same order, repeating headers on every page, page numbers, and the signature block (Exam Officer / HOD / Dean / Registrar / Provost) at the end.
+- The existing column editor keeps working: it reorders and hides course columns, and the change shows in both the screen sheet and the downloads.
+
+## Technical notes
+
+- `src/lib/official-sheet.ts`: extend the sheet model with per-student previous / current / cumulative aggregates (from `gpa_records` and the rows in scope), `max_std` / `open` credit fields, and a remark field; replace the current component-per-course model with one value cell per course while keeping `ArchiveRow` field names untouched.
+- `src/components/portal/OfficialResultSheet.tsx`: rewrite the table markup as the three-row `colSpan`/`rowSpan` header described above, wrapped in a horizontally scrolling container.
+- `src/lib/official-export.ts`: rebuild the PDF and DOCX matrix builders from the same header model so exports match the screen exactly.
+- `src/components/portal/ColumnEditor.tsx` and `sheet_layouts` continue to drive course order and visibility; the score-component toggles no longer apply to this layout and are removed from the editor.
+- No schema change and no field renames; only reads.
