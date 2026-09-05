@@ -312,7 +312,7 @@ function ResultsArchivePage() {
           No result records match these filters.
         </CardContent></Card>
       ) : view === "official" ? (
-        <OfficialResultSheetGroup rows={filtered} canManageColumns={canEdit} />
+        <OfficialResultSheetGroup rows={filtered} historyRows={rows} canManageColumns={canEdit} />
       ) : view === "student" ? (
         <Accordion type="multiple" className="space-y-3">
           {byStudent.map((d) => (
