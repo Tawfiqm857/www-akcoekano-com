@@ -726,6 +726,7 @@ export type Database = {
           gpa: number
           grade_points: number
           id: string
+          remark: string | null
           semester_id: string
           standing: Database["public"]["Enums"]["academic_standing"]
           student_id: string
@@ -737,6 +738,7 @@ export type Database = {
           gpa?: number
           grade_points?: number
           id?: string
+          remark?: string | null
           semester_id: string
           standing?: Database["public"]["Enums"]["academic_standing"]
           student_id: string
@@ -748,6 +750,7 @@ export type Database = {
           gpa?: number
           grade_points?: number
           id?: string
+          remark?: string | null
           semester_id?: string
           standing?: Database["public"]["Enums"]["academic_standing"]
           student_id?: string
