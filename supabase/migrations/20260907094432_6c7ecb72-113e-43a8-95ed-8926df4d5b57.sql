@@ -1,0 +1,1 @@
+ALTER TABLE public.gpa_records ADD COLUMN IF NOT EXISTS remark text;
