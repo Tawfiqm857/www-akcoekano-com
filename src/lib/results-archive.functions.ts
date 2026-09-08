@@ -49,6 +49,8 @@ export type ArchiveRow = {
   programme_name: string | null;
   /** Recorded academic standing of the student, printed as the sheet remark. */
   standing: string;
+  /** Remark recorded for that semester (e.g. "PASS", "CO: ARA241"), when present. */
+  remark: string | null;
 };
 
 export type ArchivePayload = {
@@ -167,6 +169,21 @@ export const getResultsArchive = createServerFn({ method: "GET" })
       for (const p of profs ?? []) if (p.full_name) nameByAuthId.set(p.id, p.full_name);
     }
 
+    // Semester remarks as recorded on the official sheet ("PASS", "CO: ARA241").
+    const studentIds = Array.from(new Set(raw.map((r) => r.student_id).filter(Boolean))) as string[];
+    const remarkByKey = new Map<string, string>();
+    for (let i = 0; i < studentIds.length; i += 500) {
+      const slice = studentIds.slice(i, i + 500);
+      const { data: gpas } = await supabaseAdmin
+        .from("gpa_records")
+        .select("student_id, semester_id, remark")
+        .in("student_id", slice);
+      for (const g of gpas ?? []) {
+        if (g.remark) remarkByKey.set(`${g.student_id}|${g.semester_id}`, g.remark);
+      }
+    }
+
+
     const rows: ArchiveRow[] = raw.map((r) => {
       const course = r.offering?.course ?? {};
       const sem = r.offering?.semester ?? {};
@@ -211,6 +228,7 @@ export const getResultsArchive = createServerFn({ method: "GET" })
         programme_id: stu.programme?.id ?? null,
         programme_name: stu.programme?.name ?? null,
         standing: stu.standing ?? "",
+        remark: remarkByKey.get(`${r.student_id}|${sem.id ?? ""}`) ?? null,
       };
     });
 
