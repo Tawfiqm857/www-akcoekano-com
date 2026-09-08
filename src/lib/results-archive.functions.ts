@@ -49,6 +49,8 @@ export type ArchiveRow = {
   programme_name: string | null;
   /** Recorded academic standing of the student, printed as the sheet remark. */
   standing: string;
+  /** Remark recorded for that semester (e.g. "PASS", "CO: ARA241"), when present. */
+  remark: string | null;
 };
 
 export type ArchivePayload = {
