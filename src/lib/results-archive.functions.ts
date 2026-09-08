@@ -228,6 +228,7 @@ export const getResultsArchive = createServerFn({ method: "GET" })
         programme_id: stu.programme?.id ?? null,
         programme_name: stu.programme?.name ?? null,
         standing: stu.standing ?? "",
+        remark: remarkByKey.get(`${r.student_id}|${sem.id ?? ""}`) ?? null,
       };
     });
 
