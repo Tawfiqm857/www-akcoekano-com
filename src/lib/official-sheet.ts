@@ -142,7 +142,7 @@ export function buildOfficialSheets(rows: ArchiveRow[], historyRows?: ArchiveRow
         key: sKey,
         matric_number: r.matric_number,
         student_name: r.student_name,
-        remark: (r.standing ?? "").toUpperCase(),
+        remark: (r.remark || r.standing || "").toUpperCase(),
         byCourse: new Map(),
         current: emptyBlock(),
         previous: emptyBlock(),
