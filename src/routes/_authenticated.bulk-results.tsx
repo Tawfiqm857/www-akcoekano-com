@@ -261,21 +261,22 @@ function BulkResultsPage() {
           </div>
 
           <div className="space-y-2">
-            <Label>Score sheet (CSV, Excel or Word)</Label>
+            <Label>Score sheet (PDF, Excel, Word or CSV)</Label>
             <input
               ref={fileRef}
               type="file"
-              accept=".csv,.xlsx,.xls,.xlsm,.docx,text/csv"
+              accept=".pdf,.csv,.xlsx,.xls,.xlsm,.docx,application/pdf,text/csv"
               className="hidden"
               onChange={(e) => { const f = e.target.files?.[0]; if (f) void handleFile(f); e.target.value = ""; }}
             />
             <Button variant="outline" className="w-full" onClick={() => fileRef.current?.click()}>
               <Upload className="mr-2 size-4" />
-              {fileName ?? "Choose .csv, .xlsx or .docx file"}
+              {fileName ?? "Choose .pdf, .xlsx, .docx or .csv file"}
             </Button>
             <p className="text-xs text-muted-foreground">
-              Excel workbooks: every sheet that looks like a score sheet is read. Word files: data is read
-              from the document's tables.
+              PDFs are read page by page from the printed sheet (a scanned sheet has no readable text —
+              use the Excel or Word version). Excel workbooks: every sheet that looks like a score sheet is
+              read. Word files: data is read from the document's tables.
             </p>
 
             {rows.length > 0 ? (
