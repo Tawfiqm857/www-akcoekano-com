@@ -23,7 +23,14 @@ import { Progress } from "@/components/ui/progress";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toCsv, downloadCsv } from "@/lib/csv";
-import { readTabularFile, looksLikeMatrix, parseMatrixTable } from "@/lib/sheet-import";
+import {
+  readTabularFile,
+  looksLikeMatrix,
+  parseMatrixTable,
+  looksLikeOfficialSheet,
+  parseOfficialSheetTable,
+  type MatrixRow,
+} from "@/lib/sheet-import";
 
 import { toast } from "sonner";
 import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, Info, Loader2, Play, RefreshCw, Upload } from "lucide-react";
