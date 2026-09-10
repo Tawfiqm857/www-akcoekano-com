@@ -47,16 +47,28 @@ async function readDocx(file: File): Promise<SheetTable[]> {
   return out;
 }
 
+async function readPdf(file: File): Promise<SheetTable[]> {
+  const { readPdfTables } = await import("./pdf-table");
+  const tables = await readPdfTables(file);
+  if (tables.length === 0) {
+    throw new Error(
+      "No readable text found in that PDF — it looks like a scan. Upload the Excel, Word or CSV version instead.",
+    );
+  }
+  return tables.map((t) => ({ name: t.name, table: clean(t.table) })).filter((t) => t.table.length > 1);
+}
+
 /** Detects the file type by extension and returns every usable table it holds. */
 export async function readTabularFile(file: File): Promise<SheetTable[]> {
   const ext = file.name.toLowerCase().split(".").pop() ?? "";
   if (ext === "xlsx" || ext === "xls" || ext === "xlsm") return readExcel(file);
   if (ext === "docx") return readDocx(file);
+  if (ext === "pdf") return readPdf(file);
   if (ext === "csv" || ext === "txt") {
     const table = clean(parseCsv(await readText(file)));
     return table.length ? [{ name: "CSV", table }] : [];
   }
-  throw new Error("Unsupported file type — upload a .csv, .xlsx or .docx file");
+  throw new Error("Unsupported file type — upload a .pdf, .csv, .xlsx or .docx file");
 }
 
 /* ------------------------------------------------------------------ *
