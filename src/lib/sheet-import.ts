@@ -339,3 +339,141 @@ export function parseMatrixTable(
 
   return { rows, warnings };
 }
+
+/* ------------------------------------------------------------------ *
+ * Official result-sheet layout (the portal's own on-screen / PDF sheet)
+ * ------------------------------------------------------------------ *
+ *   row A  ... CREDIT | SEMESTER COURSES ... | CURRENT | PREVIOUS | ...
+ *   row B  S/N | NAME & MATRIC NUMBER | MAX STD | OPEN | ARA231 | ARA241 |
+ *          ... | TCR | TCE | TQP | GPA | CCR | ... | REMARK
+ *   row C  (CU) values under each course code
+ *   rows   1 | NAME  FUDMA/AKCOE/22/ARA/0001 | 5 | 2 | 62 B | 55 C | ...
+ *
+ * One score cell per course — read verbatim as the student's total.
+ */
+
+const COURSE_CODE_RE = /^([A-Z]{2,4})[\s-]?(\d{3})$/;
+
+function normUp(v: unknown): string {
+  return (v ?? "").toString().trim().toUpperCase();
+}
+
+function summaryColumn(cell: unknown): boolean {
+  const s = normUp(cell).replace(/[^A-Z]/g, "");
+  return ["TCR", "TCE", "TQP", "GPA", "CCR", "CCE", "CGP", "CGPA", "TGP"].includes(s);
+}
+
+function officialHeaderIndex(table: string[][]): number {
+  return table.findIndex((r) => {
+    const cells = (r ?? []).map((c) => normUp(c).replace(/[^A-Z]/g, ""));
+    return cells.includes("TCR") && (cells.includes("TQP") || cells.includes("TGP") || cells.includes("GPA")) &&
+      (r ?? []).some((c) => COURSE_CODE_RE.test(normUp(c).replace(/\s+/g, " ")));
+  });
+}
+
+/** True when the table uses the official result-sheet layout (one cell per course). */
+export function looksLikeOfficialSheet(table: string[][]): boolean {
+  return officialHeaderIndex(table) >= 0;
+}
+
+/** Reads the contact/semester number from the text printed above the table. */
+function detectContact(banner: string): { contact: number | null; warning: string | null } {
+  const direct = banner.match(/CONTACT\s*[.:]?\s*(\d+)/);
+  if (direct) return { contact: Number(direct[1]), warning: null };
+  const lvl = banner.match(/(\d)00\s*(?:LEVEL|L\b)/);
+  if (lvl) {
+    const level = Number(lvl[1]);
+    if (/SECOND\s*SEM/.test(banner)) return { contact: level * 2, warning: null };
+    if (/FIRST\s*SEM/.test(banner)) return { contact: level * 2 - 1, warning: null };
+    return {
+      contact: level * 2 - 1,
+      warning: `Sheet names level ${level} but no semester — treated as first semester`,
+    };
+  }
+  return { contact: null, warning: "No contact, level or semester label found — rows default to contact 1" };
+}
+
+/**
+ * Parses one official-layout table into flat per-course rows. The score in each
+ * course cell is kept exactly as printed (a trailing letter grade is ignored,
+ * the number is not rescaled), and anything unreadable is reported instead of
+ * being dropped silently.
+ */
+export function parseOfficialSheetTable(
+  table: string[][],
+  hint?: string,
+): { rows: MatrixRow[]; warnings: string[] } {
+  const warnings: string[] = [];
+  const headerIdx = officialHeaderIndex(table);
+  if (headerIdx < 0) return { rows: [], warnings: ["No official-layout header row found"] };
+  const header = table[headerIdx] ?? [];
+
+  const firstSummary = header.findIndex((c) => summaryColumn(c));
+  const courses: { col: number; code: string; units: number | null }[] = [];
+  header.forEach((cell, col) => {
+    if (firstSummary >= 0 && col >= firstSummary) return;
+    const m = normUp(cell).replace(/\s+/g, " ").match(COURSE_CODE_RE);
+    if (m) courses.push({ col, code: `${m[1]}${m[2]}`, units: null });
+  });
+  if (courses.length === 0) return { rows: [], warnings: ["No course codes found in the header row"] };
+  const firstCourseCol = courses[0].col;
+
+  // Credit-unit band: the row under the header carrying "(2)" style values.
+  let unitRow = -1;
+  for (let i = headerIdx + 1; i <= headerIdx + 2 && i < table.length; i++) {
+    const hits = courses.filter((c) => toNum(table[i]?.[c.col]) !== null).length;
+    const hasMatric = MATRIC_RE.test((table[i] ?? []).join(" "));
+    if (!hasMatric && hits >= Math.max(1, Math.floor(courses.length / 2))) { unitRow = i; break; }
+  }
+  if (unitRow >= 0) for (const c of courses) c.units = toNum(table[unitRow]?.[c.col]);
+  else warnings.push("No (CU) credit-unit row found — credit units fall back to the existing course record");
+
+  const banner =
+    table.slice(0, headerIdx).map(rowText).join(" | ") + " | " + (hint ?? "").toUpperCase();
+  const { contact, warning } = detectContact(banner);
+  if (warning) warnings.push(warning);
+
+  const rows: MatrixRow[] = [];
+  let unreadable = 0;
+  let blanks = 0;
+
+  for (let i = Math.max(headerIdx + 1, unitRow + 1); i < table.length; i++) {
+    const r = table[i] ?? [];
+    const identity = r.slice(0, firstCourseCol).filter((c) => /[A-Za-z]/.test(c ?? "")).join(" ");
+    const m = identity.match(MATRIC_RE) ?? r.join(" ").match(MATRIC_RE);
+    if (!m) {
+      if (courses.some((c) => toNum(r[c.col]) !== null)) unreadable++;
+      continue;
+    }
+    const matric = m[1].replace(/\s+/g, "").toUpperCase();
+    const name =
+      identity
+        .replace(MATRIC_RE, "")
+        .replace(/_+/g, " ")
+        .replace(/^\s*\d+\s*/, "")
+        .replace(/\s+/g, " ")
+        .trim() || null;
+
+    for (const c of courses) {
+      // Cells print the score and sometimes its letter grade, e.g. "62 B".
+      const cell = (r[c.col] ?? "").toString().trim();
+      const total = toNum(cell.replace(/[A-Za-z]+\s*$/, "").trim());
+      if (total === null) { blanks++; continue; }
+      rows.push({
+        matric_number: matric,
+        student_name: name,
+        course_code: c.code,
+        credit_units: c.units,
+        contact_no: contact ?? 1,
+        ca: null, ca1: null, ca2: null, ca3: null, ca4: null,
+        exam: null,
+        total,
+        status_code: "OK",
+      });
+    }
+  }
+
+  if (unreadable) warnings.push(`${unreadable} scored row(s) had no readable matric number and were skipped`);
+  if (blanks) warnings.push(`${blanks} course cell(s) were blank — those courses are treated as not taken`);
+  return { rows, warnings };
+}
