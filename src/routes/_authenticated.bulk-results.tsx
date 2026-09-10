@@ -51,6 +51,22 @@ const TEMPLATE_HEADER = [
   "category", "contact_no", "score", "ca", "ca1", "ca2", "ca3", "ca4", "exam", "status_code",
 ];
 
+/**
+ * Turns one parsed sheet cell set into an import row. A sheet giving only a
+ * total keeps that figure whole — it is never split into a CA that would
+ * breach the 40-mark cap.
+ */
+function toImportRow(r: MatrixRow): ImportRow {
+  const base = {
+    matric_number: r.matric_number,
+    course_code: r.course_code,
+    credit_units: r.credit_units,
+    contact_no: r.contact_no,
+    status_code: r.status_code,
+  };
+  if (r.ca === null && r.exam === null && r.total !== null) return { ...base, score: r.total };
+  return { ...base, ca: r.ca, ca1: r.ca1, ca2: r.ca2, ca3: r.ca3, ca4: r.ca4, exam: r.exam };
+}
 
 function BulkResultsPage() {
   const ctxFn = useServerFn(getImportContext);
