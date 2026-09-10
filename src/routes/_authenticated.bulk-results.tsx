@@ -131,36 +131,22 @@ function BulkResultsPage() {
       for (const t of tables) {
         const tag = (m: string) => (tables.length > 1 ? `${t.name}: ${m}` : m);
 
+        // Official result-sheet layout (the portal's own sheet): one score cell
+        // per course, with a (CU) row and the current/previous/cumulative blocks.
+        if (looksLikeOfficialSheet(t.table)) {
+          const { rows: parsed, warnings } = parseOfficialSheetTable(t.table, t.name);
+          warns.push(...warnings.map(tag));
+          if (parsed.length === 0) continue;
+          all.push(...parsed.map(toImportRow));
+          continue;
+        }
+
         if (looksLikeMatrix(t.table)) {
-          // Official AKCOE / FUDMA wide layout: course codes across the top,
-          // one CA / EXAM / TOTAL triplet per course. Scores kept verbatim.
+          // Wide CA / EXAM / TOTAL layout: course codes across the top, one
+          // triplet per course. Scores kept verbatim.
           const { rows: parsed, warnings } = parseMatrixTable(t.table, t.name);
           if (parsed.length === 0) continue;
-          all.push(
-            ...parsed.map<ImportRow>((r) => {
-              const base = {
-                matric_number: r.matric_number,
-                course_code: r.course_code,
-                credit_units: r.credit_units,
-                contact_no: r.contact_no,
-                status_code: r.status_code,
-              };
-              // A sheet giving only a TOTAL keeps that figure whole — never split
-              // into a CA that would breach the 40-mark cap.
-              if (r.ca === null && r.exam === null && r.total !== null) {
-                return { ...base, score: r.total };
-              }
-              return {
-                ...base,
-                ca: r.ca,
-                ca1: r.ca1,
-                ca2: r.ca2,
-                ca3: r.ca3,
-                ca4: r.ca4,
-                exam: r.exam,
-              };
-            }),
-          );
+          all.push(...parsed.map(toImportRow));
           warns.push(...warnings.map(tag));
           continue;
         }
