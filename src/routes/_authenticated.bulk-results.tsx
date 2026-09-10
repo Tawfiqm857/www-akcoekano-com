@@ -23,7 +23,14 @@ import { Progress } from "@/components/ui/progress";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toCsv, downloadCsv } from "@/lib/csv";
-import { readTabularFile, looksLikeMatrix, parseMatrixTable } from "@/lib/sheet-import";
+import {
+  readTabularFile,
+  looksLikeMatrix,
+  parseMatrixTable,
+  looksLikeOfficialSheet,
+  parseOfficialSheetTable,
+  type MatrixRow,
+} from "@/lib/sheet-import";
 
 import { toast } from "sonner";
 import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, Info, Loader2, Play, RefreshCw, Upload } from "lucide-react";
@@ -44,6 +51,22 @@ const TEMPLATE_HEADER = [
   "category", "contact_no", "score", "ca", "ca1", "ca2", "ca3", "ca4", "exam", "status_code",
 ];
 
+/**
+ * Turns one parsed sheet cell set into an import row. A sheet giving only a
+ * total keeps that figure whole — it is never split into a CA that would
+ * breach the 40-mark cap.
+ */
+function toImportRow(r: MatrixRow): ImportRow {
+  const base = {
+    matric_number: r.matric_number,
+    course_code: r.course_code,
+    credit_units: r.credit_units,
+    contact_no: r.contact_no,
+    status_code: r.status_code,
+  };
+  if (r.ca === null && r.exam === null && r.total !== null) return { ...base, score: r.total };
+  return { ...base, ca: r.ca, ca1: r.ca1, ca2: r.ca2, ca3: r.ca3, ca4: r.ca4, exam: r.exam };
+}
 
 function BulkResultsPage() {
   const ctxFn = useServerFn(getImportContext);
@@ -124,36 +147,22 @@ function BulkResultsPage() {
       for (const t of tables) {
         const tag = (m: string) => (tables.length > 1 ? `${t.name}: ${m}` : m);
 
+        // Official result-sheet layout (the portal's own sheet): one score cell
+        // per course, with a (CU) row and the current/previous/cumulative blocks.
+        if (looksLikeOfficialSheet(t.table)) {
+          const { rows: parsed, warnings } = parseOfficialSheetTable(t.table, t.name);
+          warns.push(...warnings.map(tag));
+          if (parsed.length === 0) continue;
+          all.push(...parsed.map(toImportRow));
+          continue;
+        }
+
         if (looksLikeMatrix(t.table)) {
-          // Official AKCOE / FUDMA wide layout: course codes across the top,
-          // one CA / EXAM / TOTAL triplet per course. Scores kept verbatim.
+          // Wide CA / EXAM / TOTAL layout: course codes across the top, one
+          // triplet per course. Scores kept verbatim.
           const { rows: parsed, warnings } = parseMatrixTable(t.table, t.name);
           if (parsed.length === 0) continue;
-          all.push(
-            ...parsed.map<ImportRow>((r) => {
-              const base = {
-                matric_number: r.matric_number,
-                course_code: r.course_code,
-                credit_units: r.credit_units,
-                contact_no: r.contact_no,
-                status_code: r.status_code,
-              };
-              // A sheet giving only a TOTAL keeps that figure whole — never split
-              // into a CA that would breach the 40-mark cap.
-              if (r.ca === null && r.exam === null && r.total !== null) {
-                return { ...base, score: r.total };
-              }
-              return {
-                ...base,
-                ca: r.ca,
-                ca1: r.ca1,
-                ca2: r.ca2,
-                ca3: r.ca3,
-                ca4: r.ca4,
-                exam: r.exam,
-              };
-            }),
-          );
+          all.push(...parsed.map(toImportRow));
           warns.push(...warnings.map(tag));
           continue;
         }
@@ -204,7 +213,7 @@ function BulkResultsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Bulk Result Upload"
-        description="Import a department score sheet (CSV, Excel .xlsx or Word .docx) for any programme. Always preview first — nothing is written until you commit."
+        description="Import a department score sheet in the official sheet layout (PDF, Excel, Word or CSV) for any programme. Always preview first — nothing is written until you commit."
         actions={
           <Button variant="outline" onClick={downloadTemplate}>
             <Download className="mr-2 size-4" /> CSV template
@@ -252,21 +261,22 @@ function BulkResultsPage() {
           </div>
 
           <div className="space-y-2">
-            <Label>Score sheet (CSV, Excel or Word)</Label>
+            <Label>Score sheet (PDF, Excel, Word or CSV)</Label>
             <input
               ref={fileRef}
               type="file"
-              accept=".csv,.xlsx,.xls,.xlsm,.docx,text/csv"
+              accept=".pdf,.csv,.xlsx,.xls,.xlsm,.docx,application/pdf,text/csv"
               className="hidden"
               onChange={(e) => { const f = e.target.files?.[0]; if (f) void handleFile(f); e.target.value = ""; }}
             />
             <Button variant="outline" className="w-full" onClick={() => fileRef.current?.click()}>
               <Upload className="mr-2 size-4" />
-              {fileName ?? "Choose .csv, .xlsx or .docx file"}
+              {fileName ?? "Choose .pdf, .xlsx, .docx or .csv file"}
             </Button>
             <p className="text-xs text-muted-foreground">
-              Excel workbooks: every sheet that looks like a score sheet is read. Word files: data is read
-              from the document's tables.
+              PDFs are read page by page from the printed sheet (a scanned sheet has no readable text —
+              use the Excel or Word version). Excel workbooks: every sheet that looks like a score sheet is
+              read. Word files: data is read from the document's tables.
             </p>
 
             {rows.length > 0 ? (
