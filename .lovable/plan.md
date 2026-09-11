@@ -49,6 +49,19 @@ from lines of text:
    (ARA231, ARA241, ARA251, ARA212, ARA222, ISL212, GST212, GST232 at 2 units each) and
    every student row with matching marks, then lock that in as an automated test.
 
+## What this does not touch
+
+- No stored result, grade, GPA/CGPA, transcript or approval record is altered — the
+  work is entirely in how an uploaded file is read, before anything is written.
+- No database changes: no new tables, columns or access rules.
+- Sheets already in the archive stay exactly as they are, including the Arabic 200 Level
+  second semester records loaded earlier.
+- Excel, Word and CSV uploads keep working as they do now; the older CA / EXAM / TOTAL
+  sheet layout is still recognised too.
+- Nothing is saved from any upload until you press commit, and the preview shows exactly
+  what would be written first. Uploading the same sheet twice only replaces the same
+  student-and-course scores with the identical figures printed on it.
+
 ## Technical notes
 
 - `src/lib/pdf-table.ts` — replace line-joining with page-wide column bands from the
