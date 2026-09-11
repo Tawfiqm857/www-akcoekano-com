@@ -29,12 +29,15 @@ function AdminPage() {
           <TabsTrigger value="semesters">Semesters</TabsTrigger>
           <TabsTrigger value="levels">Levels</TabsTrigger>
           <TabsTrigger value="courses">Courses</TabsTrigger>
+          <TabsTrigger value="documents">Documents</TabsTrigger>
         </TabsList>
         <TabsContent value="sessions" className="pt-4"><SessionsSection data={data} /></TabsContent>
         <TabsContent value="semesters" className="pt-4"><SemestersSection data={data} /></TabsContent>
         <TabsContent value="levels" className="pt-4"><LevelsSection data={data} /></TabsContent>
         <TabsContent value="courses" className="pt-4"><CoursesSection data={data} /></TabsContent>
+        <TabsContent value="documents" className="pt-4"><DocumentRequirementsCard /></TabsContent>
       </Tabs>
+
     </div>
   );
 }
