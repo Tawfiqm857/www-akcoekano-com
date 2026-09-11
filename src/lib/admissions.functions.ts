@@ -87,15 +87,35 @@ export const updateApplicationStatus = createServerFn({ method: "POST" })
     }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { error } = await supabase.from("applications").update({
+    const { data: updated, error } = await supabase.from("applications").update({
       status: data.status,
       review_notes: data.notes ?? null,
       reviewer_id: userId,
       reviewed_at: new Date().toISOString(),
-    }).eq("id", data.id);
+    }).eq("id", data.id).select("id,user_id,status").maybeSingle();
     if (error) throw error;
+
+    if (updated) {
+      const titles: Record<string, string> = {
+        pending: "Your application is awaiting screening",
+        under_review: "Your application is being reviewed",
+        approved: "Congratulations — you have been offered admission",
+        rejected: "Your application was not successful",
+      };
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      await supabaseAdmin.from("notifications").insert({
+        user_id: updated.user_id,
+        title: titles[updated.status] ?? "Your application was updated",
+        body: data.notes || (updated.status === "approved"
+          ? "Open your application status page to print your provisional admission letter."
+          : "Open your application status page for details."),
+        link: "/admissions/status",
+        category: "admissions",
+      });
+    }
     return { ok: true };
   });
+
 
 export const matriculateApplication = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
