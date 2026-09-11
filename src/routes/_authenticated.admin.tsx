@@ -5,6 +5,8 @@ import {
   useAcademicStructure,
   SessionsSection, SemestersSection, LevelsSection, CoursesSection,
 } from "@/components/portal/AcademicStructure";
+import { DocumentRequirementsCard } from "@/components/admin/DocumentRequirementsCard";
+
 
 export const Route = createFileRoute("/_authenticated/admin")({
   component: AdminPage,
