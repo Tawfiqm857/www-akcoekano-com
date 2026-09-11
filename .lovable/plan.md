@@ -72,5 +72,3 @@ from lines of text:
 - `src/routes/_authenticated.bulk-results.tsx` — show the diagnostics report instead of
   the single "No usable rows" toast.
 - `src/tests/sheet-import.test.ts` — fixture taken from this Arabic sheet.
-
-No database or schema changes.
