@@ -72,7 +72,7 @@ function toMatrix(items: Item[]): string[][] {
 export async function readPdfTables(file: File): Promise<PdfTable[]> {
   const pdfjs = await loadPdfjs();
   const data = new Uint8Array(await file.arrayBuffer());
-  const doc = await pdfjs.getDocument({ data, isEvalSupported: false }).promise;
+  const doc = await pdfjs.getDocument({ data }).promise;
   const out: PdfTable[] = [];
   for (let p = 1; p <= doc.numPages; p++) {
     const page = await doc.getPage(p);
@@ -92,6 +92,6 @@ export async function readPdfTables(file: File): Promise<PdfTable[]> {
     const table = toMatrix(items).filter((r) => r.some((c) => c !== ""));
     if (table.length > 1) out.push({ name: `Page ${p}`, table });
   }
-  await doc.destroy();
+  await doc.cleanup();
   return out;
 }
