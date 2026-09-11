@@ -158,7 +158,7 @@ export const reviewDocument = createServerFn({ method: "POST" })
     }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { error } = await supabase
+    const { data: updated, error } = await supabase
       .from("documents")
       .update({
         status: data.status,
@@ -166,7 +166,103 @@ export const reviewDocument = createServerFn({ method: "POST" })
         reviewed_by: userId,
         reviewed_at: new Date().toISOString(),
       })
-      .eq("id", data.id);
+      .eq("id", data.id)
+      .select("id,owner_id,doc_type,status")
+      .maybeSingle();
+    if (error) throw error;
+
+    // Tell the owner what happened; notifications are self-insert only under RLS.
+    if (updated && updated.status !== "pending") {
+      const label = await requirementLabel(supabase, updated.doc_type);
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      await supabaseAdmin.from("notifications").insert({
+        user_id: updated.owner_id,
+        title: updated.status === "accepted" ? `${label} accepted` : `${label} needs to be replaced`,
+        body: updated.status === "accepted"
+          ? "Your document has been checked and accepted."
+          : data.notes || "Your document was rejected. Please upload a clearer or correct copy.",
+        link: "/documents",
+        category: "documents",
+      });
+    }
+    return { ok: true };
+  });
+
+async function requirementLabel(
+  supabase: { from: (t: string) => any },
+  docType: string,
+): Promise<string> {
+  const { data } = await supabase
+    .from("document_requirements").select("label").eq("doc_type", docType).limit(1).maybeSingle();
+  return (data?.label as string | undefined)
+    ?? APPLICANT_DOCUMENTS.find((d) => d.type === docType)?.label
+    ?? "Document";
+}
+
+/* --------------------------- required document list ------------------------ */
+
+export type DocumentRequirement = {
+  id: string;
+  audience: "applicant" | "student";
+  doc_type: string;
+  label: string;
+  is_required: boolean;
+  order_index: number;
+  is_active: boolean;
+};
+
+export const listDocumentRequirements = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { audience?: "applicant" | "student"; include_inactive?: boolean } | undefined) => d ?? {})
+  .handler(async ({ data, context }) => {
+    let q = context.supabase
+      .from("document_requirements")
+      .select("id,audience,doc_type,label,is_required,order_index,is_active")
+      .order("audience")
+      .order("order_index");
+    if (data.audience) q = q.eq("audience", data.audience);
+    if (!data.include_inactive) q = q.eq("is_active", true);
+    const { data: rows, error } = await q;
+    if (error) throw error;
+    return (rows ?? []) as DocumentRequirement[];
+  });
+
+const requirementInput = z.object({
+  id: z.string().uuid().optional(),
+  audience: z.enum(["applicant", "student"]),
+  doc_type: z.string().trim().min(2).max(60).regex(/^[a-z0-9_]+$/, "Use lowercase letters, numbers and underscores"),
+  label: z.string().trim().min(2).max(160),
+  is_required: z.boolean().optional(),
+  order_index: z.number().int().min(0).max(99).optional(),
+  is_active: z.boolean().optional(),
+});
+
+export const upsertDocumentRequirement = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: z.input<typeof requirementInput>) => requirementInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const row = {
+      audience: data.audience,
+      doc_type: data.doc_type,
+      label: data.label,
+      is_required: data.is_required ?? true,
+      order_index: data.order_index ?? 0,
+      is_active: data.is_active ?? true,
+    };
+    const q = data.id
+      ? context.supabase.from("document_requirements").update(row).eq("id", data.id).select("id").single()
+      : context.supabase.from("document_requirements").insert(row).select("id").single();
+    const { data: saved, error } = await q;
+    if (error) throw error;
+    return saved;
+  });
+
+export const deleteDocumentRequirement = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase.from("document_requirements").delete().eq("id", data.id);
     if (error) throw error;
     return { ok: true };
   });
+
