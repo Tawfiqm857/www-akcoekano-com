@@ -316,6 +316,39 @@ export type Database = {
         }
         Relationships: []
       }
+      bank_accounts: {
+        Row: {
+          account_name: string
+          account_number: string
+          bank_name: string
+          created_at: string
+          id: string
+          instructions: string | null
+          is_active: boolean
+          updated_at: string
+        }
+        Insert: {
+          account_name: string
+          account_number: string
+          bank_name: string
+          created_at?: string
+          id?: string
+          instructions?: string | null
+          is_active?: boolean
+          updated_at?: string
+        }
+        Update: {
+          account_name?: string
+          account_number?: string
+          bank_name?: string
+          created_at?: string
+          id?: string
+          instructions?: string | null
+          is_active?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
       course_lecturers: {
         Row: {
           is_lead: boolean
@@ -545,6 +578,75 @@ export type Database = {
           },
         ]
       }
+      documents: {
+        Row: {
+          application_id: string | null
+          created_at: string
+          doc_type: string
+          file_name: string
+          id: string
+          mime_type: string | null
+          owner_id: string
+          review_notes: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          size_bytes: number | null
+          status: Database["public"]["Enums"]["document_status"]
+          storage_path: string
+          student_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          application_id?: string | null
+          created_at?: string
+          doc_type: string
+          file_name: string
+          id?: string
+          mime_type?: string | null
+          owner_id: string
+          review_notes?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          size_bytes?: number | null
+          status?: Database["public"]["Enums"]["document_status"]
+          storage_path: string
+          student_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          application_id?: string | null
+          created_at?: string
+          doc_type?: string
+          file_name?: string
+          id?: string
+          mime_type?: string | null
+          owner_id?: string
+          review_notes?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          size_bytes?: number | null
+          status?: Database["public"]["Enums"]["document_status"]
+          storage_path?: string
+          student_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "documents_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "applications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documents_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       exam_invigilators: {
         Row: {
           created_at: string
@@ -668,6 +770,73 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      fee_items: {
+        Row: {
+          amount: number
+          audience: string
+          category: string
+          created_at: string
+          id: string
+          is_active: boolean
+          level_id: string | null
+          notes: string | null
+          programme_id: string | null
+          session_id: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          amount?: number
+          audience?: string
+          category?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          level_id?: string | null
+          notes?: string | null
+          programme_id?: string | null
+          session_id: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          amount?: number
+          audience?: string
+          category?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          level_id?: string | null
+          notes?: string | null
+          programme_id?: string | null
+          session_id?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fee_items_level_id_fkey"
+            columns: ["level_id"]
+            isOneToOne: false
+            referencedRelation: "levels"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fee_items_programme_id_fkey"
+            columns: ["programme_id"]
+            isOneToOne: false
+            referencedRelation: "programmes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fee_items_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "academic_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       fee_structures: {
         Row: {
@@ -1021,6 +1190,108 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "password_reset_requests_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_proofs: {
+        Row: {
+          amount: number
+          application_id: string | null
+          bank_name: string | null
+          created_at: string
+          document_id: string | null
+          fee_item_id: string | null
+          id: string
+          paid_on: string | null
+          purpose: string
+          receipt_serial: string | null
+          review_notes: string | null
+          session_id: string | null
+          status: Database["public"]["Enums"]["proof_status"]
+          student_id: string | null
+          teller_number: string | null
+          updated_at: string
+          user_id: string
+          verified_at: string | null
+          verified_by: string | null
+        }
+        Insert: {
+          amount: number
+          application_id?: string | null
+          bank_name?: string | null
+          created_at?: string
+          document_id?: string | null
+          fee_item_id?: string | null
+          id?: string
+          paid_on?: string | null
+          purpose: string
+          receipt_serial?: string | null
+          review_notes?: string | null
+          session_id?: string | null
+          status?: Database["public"]["Enums"]["proof_status"]
+          student_id?: string | null
+          teller_number?: string | null
+          updated_at?: string
+          user_id: string
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Update: {
+          amount?: number
+          application_id?: string | null
+          bank_name?: string | null
+          created_at?: string
+          document_id?: string | null
+          fee_item_id?: string | null
+          id?: string
+          paid_on?: string | null
+          purpose?: string
+          receipt_serial?: string | null
+          review_notes?: string | null
+          session_id?: string | null
+          status?: Database["public"]["Enums"]["proof_status"]
+          student_id?: string | null
+          teller_number?: string | null
+          updated_at?: string
+          user_id?: string
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_proofs_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "applications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_proofs_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_proofs_fee_item_id_fkey"
+            columns: ["fee_item_id"]
+            isOneToOne: false
+            referencedRelation: "fee_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_proofs_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "academic_sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_proofs_student_id_fkey"
             columns: ["student_id"]
             isOneToOne: false
             referencedRelation: "students"
@@ -1934,6 +2205,7 @@ export type Database = {
         Args: { _application_id: string }
         Returns: string
       }
+      next_receipt_serial: { Args: { _year: number }; Returns: string }
       next_transcript_serial: { Args: { _year: number }; Returns: string }
       recompute_semester_gpa: {
         Args: { _semester_id: string; _student_id: string }
@@ -1972,6 +2244,7 @@ export type Database = {
         | "approved"
         | "rejected"
         | "matriculated"
+      document_status: "pending" | "accepted" | "rejected"
       exam_scope_type: "programme" | "department" | "faculty"
       graduation_status: "draft" | "pending_senate" | "approved" | "rejected"
       payment_status: "pending" | "verified" | "failed" | "refunded"
@@ -1981,6 +2254,7 @@ export type Database = {
         | "active"
         | "archived"
         | "rejected"
+      proof_status: "pending" | "verified" | "rejected"
       registration_status: "pending" | "approved" | "rejected"
       result_status:
         | "draft"
@@ -2160,6 +2434,7 @@ export const Constants = {
         "rejected",
         "matriculated",
       ],
+      document_status: ["pending", "accepted", "rejected"],
       exam_scope_type: ["programme", "department", "faculty"],
       graduation_status: ["draft", "pending_senate", "approved", "rejected"],
       payment_status: ["pending", "verified", "failed", "refunded"],
@@ -2170,6 +2445,7 @@ export const Constants = {
         "archived",
         "rejected",
       ],
+      proof_status: ["pending", "verified", "rejected"],
       registration_status: ["pending", "approved", "rejected"],
       result_status: [
         "draft",

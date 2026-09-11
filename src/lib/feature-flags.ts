@@ -2,8 +2,8 @@
 // Hidden modules are removed from the sidebar AND gated at the route level
 // so typing the URL renders a "Not available" placeholder.
 export const FEATURE_FLAGS = {
-  registration: false,
-  fees: false,
+  registration: true,
+  fees: true,
   cohortTranscripts: false,
 } as const;
 

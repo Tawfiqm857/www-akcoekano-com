@@ -38,6 +38,7 @@ import { Route as AuthenticatedFirstLoginRouteImport } from './routes/_authentic
 import { Route as AuthenticatedFeesRouteImport } from './routes/_authenticated.fees'
 import { Route as AuthenticatedExamScheduleRouteImport } from './routes/_authenticated.exam-schedule'
 import { Route as AuthenticatedExamOfficersRouteImport } from './routes/_authenticated.exam-officers'
+import { Route as AuthenticatedDocumentsRouteImport } from './routes/_authenticated.documents'
 import { Route as AuthenticatedDepartmentsRouteImport } from './routes/_authenticated.departments'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated.dashboard'
 import { Route as AuthenticatedCoursesRouteImport } from './routes/_authenticated.courses'
@@ -215,6 +216,11 @@ const AuthenticatedExamOfficersRoute =
     path: '/exam-officers',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedDocumentsRoute = AuthenticatedDocumentsRouteImport.update({
+  id: '/documents',
+  path: '/documents',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 const AuthenticatedDepartmentsRoute =
   AuthenticatedDepartmentsRouteImport.update({
     id: '/departments',
@@ -377,6 +383,7 @@ export interface FileRoutesByFullPath {
   '/courses': typeof AuthenticatedCoursesRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/departments': typeof AuthenticatedDepartmentsRoute
+  '/documents': typeof AuthenticatedDocumentsRoute
   '/exam-officers': typeof AuthenticatedExamOfficersRoute
   '/exam-schedule': typeof AuthenticatedExamScheduleRoute
   '/fees': typeof AuthenticatedFeesRoute
@@ -432,6 +439,7 @@ export interface FileRoutesByTo {
   '/courses': typeof AuthenticatedCoursesRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/departments': typeof AuthenticatedDepartmentsRoute
+  '/documents': typeof AuthenticatedDocumentsRoute
   '/exam-officers': typeof AuthenticatedExamOfficersRoute
   '/exam-schedule': typeof AuthenticatedExamScheduleRoute
   '/fees': typeof AuthenticatedFeesRoute
@@ -488,6 +496,7 @@ export interface FileRoutesById {
   '/_authenticated/courses': typeof AuthenticatedCoursesRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/departments': typeof AuthenticatedDepartmentsRoute
+  '/_authenticated/documents': typeof AuthenticatedDocumentsRoute
   '/_authenticated/exam-officers': typeof AuthenticatedExamOfficersRoute
   '/_authenticated/exam-schedule': typeof AuthenticatedExamScheduleRoute
   '/_authenticated/fees': typeof AuthenticatedFeesRoute
@@ -545,6 +554,7 @@ export interface FileRouteTypes {
     | '/courses'
     | '/dashboard'
     | '/departments'
+    | '/documents'
     | '/exam-officers'
     | '/exam-schedule'
     | '/fees'
@@ -600,6 +610,7 @@ export interface FileRouteTypes {
     | '/courses'
     | '/dashboard'
     | '/departments'
+    | '/documents'
     | '/exam-officers'
     | '/exam-schedule'
     | '/fees'
@@ -655,6 +666,7 @@ export interface FileRouteTypes {
     | '/_authenticated/courses'
     | '/_authenticated/dashboard'
     | '/_authenticated/departments'
+    | '/_authenticated/documents'
     | '/_authenticated/exam-officers'
     | '/_authenticated/exam-schedule'
     | '/_authenticated/fees'
@@ -918,6 +930,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedExamOfficersRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/documents': {
+      id: '/_authenticated/documents'
+      path: '/documents'
+      fullPath: '/documents'
+      preLoaderRoute: typeof AuthenticatedDocumentsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/departments': {
       id: '/_authenticated/departments'
       path: '/departments'
@@ -1135,6 +1154,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedCoursesRoute: typeof AuthenticatedCoursesRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedDepartmentsRoute: typeof AuthenticatedDepartmentsRoute
+  AuthenticatedDocumentsRoute: typeof AuthenticatedDocumentsRoute
   AuthenticatedExamOfficersRoute: typeof AuthenticatedExamOfficersRoute
   AuthenticatedExamScheduleRoute: typeof AuthenticatedExamScheduleRoute
   AuthenticatedFeesRoute: typeof AuthenticatedFeesRoute
@@ -1169,6 +1189,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedCoursesRoute: AuthenticatedCoursesRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedDepartmentsRoute: AuthenticatedDepartmentsRoute,
+  AuthenticatedDocumentsRoute: AuthenticatedDocumentsRoute,
   AuthenticatedExamOfficersRoute: AuthenticatedExamOfficersRoute,
   AuthenticatedExamScheduleRoute: AuthenticatedExamScheduleRoute,
   AuthenticatedFeesRoute: AuthenticatedFeesRoute,
