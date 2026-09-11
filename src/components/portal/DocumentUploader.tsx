@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
   APPLICANT_DOCUMENTS, DOCUMENT_BUCKET, deleteMyDocument, getDocumentUrl,
-  listMyDocuments, recordDocument, type DocumentRow,
+  listDocumentRequirements, listMyDocuments, recordDocument, type DocumentRow,
 } from "@/lib/documents.functions";
 
 const ACCEPT = ".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx";
@@ -17,11 +17,13 @@ const MAX_BYTES = 10 * 1024 * 1024;
 export type DocSpec = { type: string; label: string; required: boolean };
 
 export function DocumentUploader({
-  specs = APPLICANT_DOCUMENTS as unknown as DocSpec[],
+  specs,
+  audience = "applicant",
   title = "Documents",
   description = "Upload clear scans or photographs. Each file must be under 10 MB.",
 }: {
   specs?: DocSpec[];
+  audience?: "applicant" | "student";
   title?: string;
   description?: string;
 }) {
@@ -29,10 +31,24 @@ export function DocumentUploader({
   const record = useServerFn(recordDocument);
   const remove = useServerFn(deleteMyDocument);
   const urlFor = useServerFn(getDocumentUrl);
+  const requirements = useServerFn(listDocumentRequirements);
   const qc = useQueryClient();
 
   const { data: docs, isLoading } = useQuery({ queryKey: ["my-documents"], queryFn: () => list() });
+  const { data: reqs } = useQuery({
+    queryKey: ["document-requirements", audience],
+    queryFn: () => requirements({ data: { audience } }),
+    enabled: !specs,
+    staleTime: 300_000,
+  });
   const [busy, setBusy] = useState<string | null>(null);
+
+  const resolvedSpecs: DocSpec[] =
+    specs
+    ?? (reqs && reqs.length > 0
+      ? reqs.map((r) => ({ type: r.doc_type, label: r.label, required: r.is_required }))
+      : (APPLICANT_DOCUMENTS as unknown as DocSpec[]));
+
 
   const del = useMutation({
     mutationFn: (id: string) => remove({ data: { id } }),
