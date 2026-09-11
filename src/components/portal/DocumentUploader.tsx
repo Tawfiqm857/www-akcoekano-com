@@ -108,7 +108,7 @@ export function DocumentUploader({
         <div className="p-4"><Loader2 className="h-4 w-4 animate-spin" /></div>
       ) : (
         <ul className="space-y-3">
-          {specs.map((spec) => {
+          {resolvedSpecs.map((spec) => {
             const doc = byType.get(spec.type);
             return (
               <li key={spec.type} className="rounded-2xl border bg-card p-4">
