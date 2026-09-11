@@ -12,6 +12,7 @@ import { Loader2, GraduationCap, Check, X, Eye } from "lucide-react";
 import {
   listApplications, updateApplicationStatus, matriculateApplication,
 } from "@/lib/admissions.functions";
+import { ApplicationReviewDialog } from "@/components/admin/ApplicationReviewDialog";
 
 export const Route = createFileRoute("/_authenticated/applications")({
   component: ApplicationsPage,
@@ -23,6 +24,7 @@ function ApplicationsPage() {
   const mat = useServerFn(matriculateApplication);
   const qc = useQueryClient();
   const [status, setStatus] = useState<string>("all");
+  const [target, setTarget] = useState<{ id: string; user_id: string; full_name: string; email: string; status: string } | null>(null);
 
   const { data: rows, isLoading } = useQuery({
     queryKey: ["applications", status],
@@ -90,8 +92,8 @@ function ApplicationsPage() {
                       <TableCell className="text-right space-x-1">
                         {r.status !== "matriculated" && (
                           <>
-                            <Button size="sm" variant="outline" onClick={() => updMut.mutate({ id: r.id, status: "under_review" })}>
-                              <Eye className="h-3 w-3 mr-1" />Review
+                            <Button size="sm" variant="outline" onClick={() => setTarget({ id: r.id, user_id: r.user_id, full_name: r.full_name, email: r.email, status: r.status })}>
+                              <Eye className="h-3 w-3 mr-1" />Review & documents
                             </Button>
                             <Button size="sm" variant="outline" onClick={() => updMut.mutate({ id: r.id, status: "approved" })}>
                               <Check className="h-3 w-3 mr-1" />Approve
@@ -118,6 +120,8 @@ function ApplicationsPage() {
           )}
         </CardContent>
       </Card>
+
+      <ApplicationReviewDialog target={target} onClose={() => setTarget(null)} />
     </div>
   );
 }
