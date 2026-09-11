@@ -1,52 +1,63 @@
-# Fix "No usable rows in the file" on Bulk Result Upload
+# Make PDF uploads of the official sheet work
 
-## What the message actually means
+## Where the problem is (confirmed from your file)
 
-The upload page reads the file, then tries to recognise the sheet's shape. It only
-shows that message when it read the file fine but recognised no student rows in it.
-So the file isn't broken — the reader failed to see the sheet's layout.
+I read your sheet (`ARABIC_SECOND_SMT_200_LEVEL_22-23.pdf`, 4 pages) with the same
+reader the upload page uses. The file is fine — it has real, readable text. The reader
+is what fails, for two concrete reasons:
 
-For a printed official sheet in PDF form, three things commonly cause that, and only
-the attached file can tell us which one applies:
+1. **The course codes are printed on two separate lines.** In the PDF text, one line
+   holds `ARA ARA ARA ARA ARA ISL GST GST` and the line below holds
+   `231 241 251 212 222 212 212 232`. The heading labels are spread over four lines in
+   all (`CREDIT UNIT` row, the group names, `S/N … TCR TCE TGP GPA …`, then the numbers).
+   The reader looks for one single line containing both a course code and the summary
+   labels, finds none, and concludes there is no table.
+2. **A student is not one line of text.** Each student's name, matric number, grades,
+   scores and summary figures come out on two or three separate lines, and not in
+   left-to-right order. Even if the header were found, the reader would not see a
+   complete student row, so it would report no usable rows.
 
-1. The words that identify the layout (the course codes and the TCR / TCE / TQP / GPA
-   labels) end up on separate lines when the PDF text is read, so the reader never
-   sees one complete header line and gives up.
-2. The columns are read at slightly different positions per line, so scores land in
-   the wrong column and the matric column comes out empty.
-3. The PDF is a scan (a picture of the sheet) with no readable text at all — that one
-   should give a clearer message about using the Excel or Word copy.
+That is exactly why you get "No usable rows in the file" instead of a preview.
 
-Right now the page cannot tell you which of these happened, which is the real problem.
+## How we make the portal accept this layout
 
-## Steps to fix
+Rebuild the PDF reader so it works from the printed positions on the page instead of
+from lines of text:
 
-1. **Say what went wrong.** Replace the single dead-end message with a short report:
-   how many lines were read from each page, whether a header line was found, and the
-   first few lines as they were read. That alone turns a guess into an answer.
-2. **Recognise a header split over several lines.** Join the two or three lines at the
-   top of the printed table before deciding on the layout, so a header whose group
-   names, course codes and summary labels land on different lines is still recognised.
-3. **Steady the columns.** Build the column grid from the whole page rather than
-   line by line, and match each score to the course column it sits under, so slight
-   drift in the printed sheet no longer shifts scores sideways.
-4. **Read the matric number more forgivingly.** Accept the number even when the printed
-   sheet loses a slash or splits the name and number across cells, and list any row it
-   still cannot read instead of dropping it silently.
-5. **Clear message for scans.** If a page holds no readable text, name that page and
-   tell the user to upload the Excel or Word copy of the same sheet.
-6. **Verify against your file.** Run the attached sheet through the reader and confirm
-   the row count, course codes and scores match the paper before calling it done, and
-   add that file's shape to the automated tests so it cannot regress.
+1. **Rebuild the header from position.** Stack the heading lines on top of each other
+   by their horizontal position, so `ARA` above `231` becomes the column `ARA231`, and
+   the credit-unit figure printed above each code is picked up as that course's unit.
+   The same stacking recovers `TCR TCE TGP GPA`, `CCR CCE CGP CGPA`, `MAX. SEM.`,
+   `SEM. SPENT` and `REMARK` as separate columns.
+2. **Read the information block.** Session, Faculty, Level, Department, Programme of
+   Study and Semester are printed as labelled pairs at the top — read them and use the
+   level and semester to set the contact/semester number instead of guessing.
+3. **Group each student by band, not by line.** Use the S/N number and the vertical
+   band it sits in to collect everything belonging to that student, including a name or
+   matric number printed on the line below, then assign each value to the column whose
+   printed position it falls under.
+4. **Take the score, not the letter.** Each course cell carries a mark and its letter
+   grade; keep the mark exactly as printed, ignore the letter, and never rescale, split
+   or round it.
+5. **Report instead of going silent.** Replace the dead-end message with a short
+   report: pages read, columns found, students found, and any row it could not read
+   (your sheet's first student has no matric number printed, so that row will be listed
+   as needing attention rather than dropped quietly).
+6. **Keep a clear message for scans.** A PDF that is only a picture of the sheet still
+   gets told plainly to upload the Excel or Word copy.
+7. **Verify against this file.** Confirm the reader gets 4 pages, 8 courses
+   (ARA231, ARA241, ARA251, ARA212, ARA222, ISL212, GST212, GST232 at 2 units each) and
+   every student row with matching marks, then lock that in as an automated test.
 
 ## Technical notes
 
-- `src/lib/pdf-table.ts` — page-wide column anchors, per-page diagnostics returned
-  alongside the matrix, empty-page reporting.
-- `src/lib/sheet-import.ts` — `officialHeaderIndex` gains multi-row header fusion;
-  `parseOfficialSheetTable` returns a diagnostics payload and a looser matric fallback.
-- `src/routes/_authenticated.bulk-results.tsx` — replace the flat
-  "No usable rows found in that file" toast with the diagnostics panel above the preview.
-- `src/tests/sheet-import.test.ts` — fixture derived from the attached sheet.
+- `src/lib/pdf-table.ts` — replace line-joining with page-wide column bands from the
+  header geometry; return per-page diagnostics and an information-block key/value map.
+- `src/lib/sheet-import.ts` — official-layout detector works on a fused multi-line
+  header; row assembly keyed on S/N band with a name/matric continuation line; parser
+  returns diagnostics.
+- `src/routes/_authenticated.bulk-results.tsx` — show the diagnostics report instead of
+  the single "No usable rows" toast.
+- `src/tests/sheet-import.test.ts` — fixture taken from this Arabic sheet.
 
-No database or schema changes; scores stay verbatim (no scaling, splitting or rounding).
+No database or schema changes.
