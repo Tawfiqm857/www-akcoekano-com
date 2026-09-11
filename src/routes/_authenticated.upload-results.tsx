@@ -195,7 +195,7 @@ function ImportExportBar({ rows, onImport, pending, offeringId }: { rows: any[];
       const r = row.result?.[0];
       return [
         row.student?.matric_number ?? "",
-        row.student?.profile?.full_name ?? "",
+        row.student?.full_name ?? "",
         r?.ca_score ?? "",
         r?.exam_score ?? "",
         r?.status ?? "empty",
@@ -332,7 +332,7 @@ function ScoreRow({ row, existing, offeringId, onSave }: any) {
     <TableRow className="even:bg-muted/30">
       <TableCell className="font-mono text-xs">{row.student?.matric_number}</TableCell>
       <TableCell className="min-w-0">
-        {row.student?.profile?.full_name}
+        {row.student?.full_name}
         {existing?.rejection_reason && !locked && (
           <div className="mt-0.5 text-[11px] text-destructive">↺ {existing.rejection_reason}</div>
         )}
