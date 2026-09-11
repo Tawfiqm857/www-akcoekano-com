@@ -243,6 +243,25 @@ export const submitPaymentProof = createServerFn({ method: "POST" })
       const { data: item } = await supabase.from("fee_items").select("session_id").eq("id", data.fee_item_id).maybeSingle();
       sessionId = item?.session_id ?? null;
     }
+    if (!sessionId) {
+      // Fall back to the person's entry session, then the current active session.
+      const { data: student2 } = student
+        ? await supabase.from("students").select("entry_session_id").eq("id", student.id).maybeSingle()
+        : { data: null as { entry_session_id: string | null } | null };
+      sessionId = student2?.entry_session_id ?? null;
+      if (!sessionId && application) {
+        const { data: app2 } = await supabase
+          .from("applications").select("entry_session_id").eq("id", application.id).maybeSingle();
+        sessionId = app2?.entry_session_id ?? null;
+      }
+      if (!sessionId) {
+        const { data: active } = await supabase
+          .from("academic_sessions").select("id").eq("status", "active")
+          .order("start_date", { ascending: false }).limit(1).maybeSingle();
+        sessionId = active?.id ?? null;
+      }
+    }
+
 
     const { data: saved, error } = await supabase
       .from("payment_proofs")
@@ -329,7 +348,7 @@ export const reviewPaymentProof = createServerFn({ method: "POST" })
       }
     }
 
-    const { error } = await supabase
+    const { data: updated, error } = await supabase
       .from("payment_proofs")
       .update({
         status: data.status,
@@ -338,10 +357,27 @@ export const reviewPaymentProof = createServerFn({ method: "POST" })
         verified_at: new Date().toISOString(),
         ...(receipt_serial ? { receipt_serial } : {}),
       })
-      .eq("id", data.id);
+      .eq("id", data.id)
+      .select("id,user_id,purpose,amount")
+      .maybeSingle();
     if (error) throw error;
+
+    if (updated) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const naira = `₦${Number(updated.amount).toLocaleString("en-NG")}`;
+      await supabaseAdmin.from("notifications").insert({
+        user_id: updated.user_id,
+        title: data.status === "verified" ? "Payment confirmed" : "Payment could not be confirmed",
+        body: data.status === "verified"
+          ? `${naira} for ${updated.purpose} has been confirmed. Receipt ${receipt_serial ?? ""}.`.trim()
+          : data.notes || `${naira} for ${updated.purpose} was not confirmed. Please check the details and upload again.`,
+        link: "/fees",
+        category: "fees",
+      });
+    }
     return { ok: true, receipt_serial };
   });
+
 
 /** Sessions + levels + programmes for the bursary fee editor. */
 export const getFeeEditorOptions = createServerFn({ method: "GET" })
