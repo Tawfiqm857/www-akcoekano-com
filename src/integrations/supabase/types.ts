@@ -578,6 +578,42 @@ export type Database = {
           },
         ]
       }
+      document_requirements: {
+        Row: {
+          audience: string
+          created_at: string
+          doc_type: string
+          id: string
+          is_active: boolean
+          is_required: boolean
+          label: string
+          order_index: number
+          updated_at: string
+        }
+        Insert: {
+          audience: string
+          created_at?: string
+          doc_type: string
+          id?: string
+          is_active?: boolean
+          is_required?: boolean
+          label: string
+          order_index?: number
+          updated_at?: string
+        }
+        Update: {
+          audience?: string
+          created_at?: string
+          doc_type?: string
+          id?: string
+          is_active?: boolean
+          is_required?: boolean
+          label?: string
+          order_index?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       documents: {
         Row: {
           application_id: string | null
@@ -1523,6 +1559,24 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      receipt_counters: {
+        Row: {
+          last_value: number
+          updated_at: string
+          year: number
+        }
+        Insert: {
+          last_value?: number
+          updated_at?: string
+          year: number
+        }
+        Update: {
+          last_value?: number
+          updated_at?: string
+          year?: number
+        }
+        Relationships: []
       }
       result_history: {
         Row: {
