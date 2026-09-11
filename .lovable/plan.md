@@ -6,6 +6,7 @@ Produce a downloadable file that shows a picture of every page in the portal, wi
 
 - A PowerPoint file (`akcoe-portal-walkthrough.pptx`) saved to your documents, plus a PDF version of the same deck for easy viewing and printing.
 - One slide per screen: a full picture of the page, its name, who it is for, and 2-3 lines on what can be done there.
+- A spoken script on every slide: a short read-aloud paragraph explaining the screen, who uses it and what they do there. It lives in the slide's notes area (presenter view, printable as notes pages) so the deck doubles as a training script; the PDF version prints the script under each picture.
 - Section dividers so the deck reads as a tour: Public site → Applicant → Student → Lecturer → Examination Officer → Registry / Admin → Bursary → Shared pages.
 
 ## Pages captured
