@@ -1,74 +1,86 @@
-# Make PDF uploads of the official sheet work
+# Read any result sheet automatically, whatever its layout
 
-## Where the problem is (confirmed from your file)
+## Where the current problem is (confirmed from your file)
 
-I read your sheet (`ARABIC_SECOND_SMT_200_LEVEL_22-23.pdf`, 4 pages) with the same
-reader the upload page uses. The file is fine — it has real, readable text. The reader
-is what fails, for two concrete reasons:
+I read `ARABIC_SECOND_SMT_200_LEVEL_22-23.pdf` (4 pages) with the same reader the upload
+page uses. The file is fine — it holds real, readable text. The reader is what fails:
 
-1. **The course codes are printed on two separate lines.** In the PDF text, one line
-   holds `ARA ARA ARA ARA ARA ISL GST GST` and the line below holds
-   `231 241 251 212 222 212 212 232`. The heading labels are spread over four lines in
-   all (`CREDIT UNIT` row, the group names, `S/N … TCR TCE TGP GPA …`, then the numbers).
-   The reader looks for one single line containing both a course code and the summary
-   labels, finds none, and concludes there is no table.
-2. **A student is not one line of text.** Each student's name, matric number, grades,
-   scores and summary figures come out on two or three separate lines, and not in
-   left-to-right order. Even if the header were found, the reader would not see a
-   complete student row, so it would report no usable rows.
+1. **Course codes are printed across two lines.** One line holds
+   `ARA ARA ARA ARA ARA ISL GST GST`, the next holds `231 241 251 212 222 212 212 232`.
+   The heading is spread over four lines in all, and the reader insists on finding one
+   single line that carries both a course code and the summary labels.
+2. **A student is not one line of text.** Name, matric number, marks, letter grades and
+   summary figures come out on two or three separate lines and not in left-to-right
+   order, so no complete student row is ever seen.
 
-That is exactly why you get "No usable rows in the file" instead of a preview.
+Hence "No usable rows in the file" instead of a preview.
 
-## How we make the portal accept this layout
+## Will the layout-agnostic idea work?
 
-Rebuild the PDF reader so it works from the printed positions on the page instead of
-from lines of text:
+Yes, with one honest limit. Finding rows and columns automatically is the right fix, and
+it is what this plan now does: the reader works from where things are printed on the page,
+not from lines of text, so any column order, any number of courses, extra columns and
+multi-line headings all read correctly. What no reader can do reliably is *guess* meaning
+when a sheet is genuinely ambiguous — e.g. two unlabelled number columns where one is a
+mark and one is a credit unit. So the plan pairs automatic detection with a one-screen
+confirmation: the portal shows the columns it found and what it thinks each one is, and
+you correct anything it got wrong before previewing. In practice sheets like yours need
+no correction; unusual ones stay importable instead of failing outright.
 
-1. **Rebuild the header from position.** Stack the heading lines on top of each other
-   by their horizontal position, so `ARA` above `231` becomes the column `ARA231`, and
-   the credit-unit figure printed above each code is picked up as that course's unit.
-   The same stacking recovers `TCR TCE TGP GPA`, `CCR CCE CGP CGPA`, `MAX. SEM.`,
-   `SEM. SPENT` and `REMARK` as separate columns.
-2. **Read the information block.** Session, Faculty, Level, Department, Programme of
-   Study and Semester are printed as labelled pairs at the top — read them and use the
-   level and semester to set the contact/semester number instead of guessing.
-3. **Group each student by band, not by line.** Use the S/N number and the vertical
-   band it sits in to collect everything belonging to that student, including a name or
-   matric number printed on the line below, then assign each value to the column whose
-   printed position it falls under.
-4. **Take the score, not the letter.** Each course cell carries a mark and its letter
-   grade; keep the mark exactly as printed, ignore the letter, and never rescale, split
-   or round it.
-5. **Report instead of going silent.** Replace the dead-end message with a short
-   report: pages read, columns found, students found, and any row it could not read
-   (your sheet's first student has no matric number printed, so that row will be listed
-   as needing attention rather than dropped quietly).
-6. **Keep a clear message for scans.** A PDF that is only a picture of the sheet still
-   gets told plainly to upload the Excel or Word copy.
-7. **Verify against this file.** Confirm the reader gets 4 pages, 8 courses
-   (ARA231, ARA241, ARA251, ARA212, ARA222, ISL212, GST212, GST232 at 2 units each) and
-   every student row with matching marks, then lock that in as an automated test.
+## What gets built
+
+1. **Position-based page reading.** Rebuild the reader to cluster printed text into rows
+   and columns by position, so a heading split over several lines stacks into one column
+   name (`ARA` over `231` becomes `ARA231`, with the credit unit above it) and each
+   student's continuation line joins their own row.
+2. **Automatic column recognition.** Classify every detected column by its heading and
+   its contents: S/N, name, matric number, course score, credit unit, letter grade,
+   TCR / TCE / TGP / GPA, CCR / CCE / CGP / CGPA, Max Sem, Sem Spent, remark. Anything
+   that looks like a course code becomes a course column whatever position it sits in.
+3. **Automatic sheet information.** Read Session, Faculty, Level, Department, Programme
+   of Study and Semester from the labelled block at the top, and use level plus semester
+   to set the contact/semester number rather than guessing.
+4. **A confirm-mapping screen.** Before the preview, show the detected columns with the
+   first few rows underneath, and let you change any column's meaning or mark it as
+   ignored. Confirmed mappings are remembered per department and level, so the same
+   sheet shape imports without questions next time.
+5. **Publish through the official layout.** Imported rows feed the existing official
+   sheet used on screen and in the PDF and Word exports, so the portal shows the result
+   in the standard layout no matter how the uploaded file was arranged.
+6. **Scores stay verbatim.** Marks are stored exactly as printed, letter grades are read
+   only as a cross-check, and any mismatch between a printed grade and the stored grading
+   scale is reported rather than corrected silently.
+7. **Never fail silently.** Instead of the dead-end message, show what was read: pages,
+   columns, students, and each row that could not be read and why. (Your sheet's first
+   student has no matric number printed — that row will be listed for attention.)
+8. **Scans still need a text copy.** A PDF that is only a picture of the sheet says so
+   plainly and asks for the Excel or Word version.
+9. **Verified against your file.** Confirm 4 pages, 8 courses (ARA231, ARA241, ARA251,
+   ARA212, ARA222, ISL212, GST212, GST232, 2 units each) and every student's marks match
+   the paper, then keep that as an automated test so it cannot regress.
 
 ## What this does not touch
 
-- No stored result, grade, GPA/CGPA, transcript or approval record is altered — the
-  work is entirely in how an uploaded file is read, before anything is written.
-- No database changes: no new tables, columns or access rules.
-- Sheets already in the archive stay exactly as they are, including the Arabic 200 Level
-  second semester records loaded earlier.
-- Excel, Word and CSV uploads keep working as they do now; the older CA / EXAM / TOTAL
-  sheet layout is still recognised too.
-- Nothing is saved from any upload until you press commit, and the preview shows exactly
-  what would be written first. Uploading the same sheet twice only replaces the same
-  student-and-course scores with the identical figures printed on it.
+- No stored result, grade, GPA/CGPA, transcript or approval record is altered — all the
+  work is in how an uploaded file is read, before anything is written.
+- No database changes beyond remembering confirmed column mappings.
+- Records already in the archive stay exactly as they are, including the Arabic 200 Level
+  second semester results loaded earlier.
+- Excel, Word and CSV uploads keep working, and the older CA / EXAM / TOTAL sheets are
+  still recognised.
+- Nothing is saved until you press commit; the preview shows exactly what would be
+  written first.
 
 ## Technical notes
 
-- `src/lib/pdf-table.ts` — replace line-joining with page-wide column bands from the
-  header geometry; return per-page diagnostics and an information-block key/value map.
-- `src/lib/sheet-import.ts` — official-layout detector works on a fused multi-line
-  header; row assembly keyed on S/N band with a name/matric continuation line; parser
-  returns diagnostics.
-- `src/routes/_authenticated.bulk-results.tsx` — show the diagnostics report instead of
-  the single "No usable rows" toast.
-- `src/tests/sheet-import.test.ts` — fixture taken from this Arabic sheet.
+- `src/lib/pdf-table.ts` — position clustering into row bands and column bands, multi-line
+  header fusion, per-page diagnostics, information-block key/value extraction.
+- New `src/lib/sheet-detect.ts` — column classifier (heading text plus content shape)
+  producing a `ColumnMap`, shared by PDF, Excel, Word and CSV input.
+- `src/lib/sheet-import.ts` — parse rows from a `ColumnMap` instead of fixed layouts;
+  keep `parseMatrixTable` as a fallback; return diagnostics.
+- `src/routes/_authenticated.bulk-results.tsx` — mapping confirmation step before the dry
+  run, plus the diagnostics panel replacing the "No usable rows" toast.
+- `sheet_layouts` — store the confirmed mapping per department/level for reuse.
+- `src/tests/sheet-import.test.ts` — fixtures from this Arabic sheet and a reordered
+  variant to prove layout independence.
