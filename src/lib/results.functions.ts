@@ -34,7 +34,7 @@ export const getOfferingRoster = createServerFn({ method: "POST" })
       .from("course_registrations")
       .select(`
         id, student_id,
-        student:students!inner(matric_number, profile:profiles!inner(full_name)),
+        student:students!inner(matric_number, full_name),
         result:results(id, ca_score, exam_score, total_score, grade, grade_point, status, rejection_reason)
       `)
       .eq("offering_id", data.offering_id)
@@ -188,7 +188,7 @@ export const getPendingApprovals = createServerFn({ method: "GET" })
           course:courses!inner(id, code, title, credit_units, department_id),
           semester:semesters!inner(id, type, session:academic_sessions(name))
         ),
-        student:students!inner(matric_number, profile:profiles!inner(full_name))
+        student:students!inner(matric_number, full_name)
       `)
       .in("status", statuses as any);
     if (error) throw error;

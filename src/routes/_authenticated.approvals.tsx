@@ -137,7 +137,7 @@ function Approvals() {
                     {g.results.map((r: any) => (
                       <TableRow key={r.id} className="even:bg-muted/30">
                         <TableCell className="font-mono text-xs">{r.student.matric_number}</TableCell>
-                        <TableCell className="min-w-0">{r.student.profile?.full_name}</TableCell>
+                        <TableCell className="min-w-0">{r.student.full_name}</TableCell>
                         <TableCell className="text-right tabular-nums">{r.ca_score ?? "—"}</TableCell>
                         <TableCell className="text-right tabular-nums">{r.exam_score ?? "—"}</TableCell>
                         <TableCell className="text-right font-medium tabular-nums">{r.total_score ?? "—"}</TableCell>
