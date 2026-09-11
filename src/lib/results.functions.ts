@@ -188,7 +188,7 @@ export const getPendingApprovals = createServerFn({ method: "GET" })
           course:courses!inner(id, code, title, credit_units, department_id),
           semester:semesters!inner(id, type, session:academic_sessions(name))
         ),
-        student:students!inner(matric_number, profile:profiles!inner(full_name))
+        student:students!inner(matric_number, full_name)
       `)
       .in("status", statuses as any);
     if (error) throw error;
