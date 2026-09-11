@@ -25,7 +25,21 @@ export const upsertMyApplication = createServerFn({ method: "POST" })
   .inputValidator((d: ApplicationInput) => applicationInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const row = { ...data, user_id: userId, submitted_at: new Date().toISOString() };
+
+    // Attach the entry session automatically when the applicant did not pick one.
+    let entrySessionId = data.entry_session_id ?? null;
+    if (!entrySessionId) {
+      const { data: session } = await supabase
+        .from("academic_sessions")
+        .select("id")
+        .in("status", ["active", "upcoming"])
+        .order("start_date", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      entrySessionId = session?.id ?? null;
+    }
+
+    const row = { ...data, entry_session_id: entrySessionId, user_id: userId, submitted_at: new Date().toISOString() };
     const { data: saved, error } = await supabase
       .from("applications")
       .upsert(row, { onConflict: "user_id" })
@@ -34,6 +48,7 @@ export const upsertMyApplication = createServerFn({ method: "POST" })
     if (error) throw error;
     return saved;
   });
+
 
 export const getMyApplication = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
