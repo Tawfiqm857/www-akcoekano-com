@@ -243,6 +243,25 @@ export const submitPaymentProof = createServerFn({ method: "POST" })
       const { data: item } = await supabase.from("fee_items").select("session_id").eq("id", data.fee_item_id).maybeSingle();
       sessionId = item?.session_id ?? null;
     }
+    if (!sessionId) {
+      // Fall back to the person's entry session, then the current active session.
+      const { data: student2 } = student
+        ? await supabase.from("students").select("entry_session_id").eq("id", student.id).maybeSingle()
+        : { data: null as { entry_session_id: string | null } | null };
+      sessionId = student2?.entry_session_id ?? null;
+      if (!sessionId && application) {
+        const { data: app2 } = await supabase
+          .from("applications").select("entry_session_id").eq("id", application.id).maybeSingle();
+        sessionId = app2?.entry_session_id ?? null;
+      }
+      if (!sessionId) {
+        const { data: active } = await supabase
+          .from("academic_sessions").select("id").eq("status", "active")
+          .order("start_date", { ascending: false }).limit(1).maybeSingle();
+        sessionId = active?.id ?? null;
+      }
+    }
+
 
     const { data: saved, error } = await supabase
       .from("payment_proofs")
