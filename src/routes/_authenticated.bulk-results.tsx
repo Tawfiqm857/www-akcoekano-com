@@ -227,8 +227,9 @@ function BulkResultsPage() {
         <AlertDescription className="text-sm">
           Students are matched by <strong>matric number</strong> — the student record must already exist.
           Courses are matched by <strong>course code</strong> within that student's department and created
-          automatically if new. Official AKCOE / FUDMA score sheets (course codes across the top with
-          CA / EXAM / TOTAL under each) are read directly, and every score is stored exactly as written —
+          automatically if new. Sheets in the official layout (course codes across the top with a (CU) row
+          and one score per course) and older CA / EXAM / TOTAL sheets are both read directly, from a PDF,
+          Excel, Word or CSV copy, and every score is stored exactly as written —
           nothing is scaled, split or rounded. You may also supply <code>ca1</code>–<code>ca4</code>
           components, a single <code>ca</code> total, an <code>exam</code> score, <code>contact_no</code>
           for the contact/semester and <code>status_code</code> for OK / ABS / INC / WH.
