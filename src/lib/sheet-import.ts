@@ -380,11 +380,16 @@ export function looksLikeOfficialSheet(table: string[][]): boolean {
 function detectContact(banner: string): { contact: number | null; warning: string | null } {
   const direct = banner.match(/CONTACT\s*[.:]?\s*(\d+)/);
   if (direct) return { contact: Number(direct[1]), warning: null };
-  const lvl = banner.match(/(\d)00\s*(?:LEVEL|L\b)/);
+  // "300 LEVEL", "LEVEL 300", "LEVEL: 300"
+  const lvl =
+    banner.match(/(\d)00\s*(?:LEVEL|L\b)/) ??
+    banner.match(/LEVEL\s*[:|]?\s*(\d)00/);
   if (lvl) {
     const level = Number(lvl[1]);
-    if (/SECOND\s*SEM/.test(banner)) return { contact: level * 2, warning: null };
-    if (/FIRST\s*SEM/.test(banner)) return { contact: level * 2 - 1, warning: null };
+    const second = /SECOND\s*SEM/.test(banner) || /SEMESTER\s*[:|]?\s*2(ND)?\b/.test(banner);
+    const first = /FIRST\s*SEM/.test(banner) || /SEMESTER\s*[:|]?\s*1(ST)?\b/.test(banner);
+    if (second) return { contact: level * 2, warning: null };
+    if (first) return { contact: level * 2 - 1, warning: null };
     return {
       contact: level * 2 - 1,
       warning: `Sheet names level ${level} but no semester — treated as first semester`,
@@ -393,19 +398,64 @@ function detectContact(banner: string): { contact: number | null; warning: strin
   return { contact: null, warning: "No contact, level or semester label found — rows default to contact 1" };
 }
 
+/** Pulls the mark out of a course cell, whatever order it prints in ("50 C", "C 50"). */
+export function cellScore(cell: unknown): { total: number | null; grade: string | null } {
+  const s = (cell ?? "").toString().trim();
+  if (!s) return { total: null, grade: null };
+  const num = s.match(/-?\d+(\.\d+)?/);
+  const letter = s.match(/\b([A-F])\b/i);
+  return {
+    total: num ? Number(num[0]) : null,
+    grade: letter ? letter[1].toUpperCase() : null,
+  };
+}
+
+export type OfficialSheetInfo = {
+  courses: { code: string; units: number | null }[];
+  contact: number | null;
+  students: number;
+  skipped: { serial: string; name: string | null; reason: string }[];
+  info: Record<string, string>;
+};
+
+/** Reads the labelled information block ("DEPARTMENT | ARABIC") above the table. */
+export function readInfoBlock(banner: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  const parts = banner.split("|").map((p) => p.trim()).filter(Boolean);
+  const labels: Record<string, RegExp> = {
+    faculty: /^(FACULTY|SCHOOL)\b/i,
+    department: /^DEPARTMENT\b/i,
+    programme: /^(PROGRAMME|PROGRAM)(\s+OF\s+STUDY)?\b/i,
+    session: /^SESSION\b/i,
+    level: /^LEVEL\b/i,
+    semester: /^SEMESTER\b/i,
+  };
+  parts.forEach((p, i) => {
+    for (const [key, re] of Object.entries(labels)) {
+      if (!re.test(p) || out[key]) continue;
+      const inline = p.replace(re, "").replace(/^[\s:.-]+/, "").trim();
+      out[key] = inline || (parts[i + 1] ?? "");
+    }
+  });
+  return out;
+}
+
 /**
  * Parses one official-layout table into flat per-course rows. The score in each
- * course cell is kept exactly as printed (a trailing letter grade is ignored,
- * the number is not rescaled), and anything unreadable is reported instead of
- * being dropped silently.
+ * course cell is kept exactly as printed (the letter grade is read only as a
+ * cross-check, the number is never rescaled), and anything unreadable is
+ * reported instead of being dropped silently.
  */
 export function parseOfficialSheetTable(
   table: string[][],
   hint?: string,
-): { rows: MatrixRow[]; warnings: string[] } {
+): { rows: MatrixRow[]; warnings: string[]; info: OfficialSheetInfo } {
   const warnings: string[] = [];
+  const empty: OfficialSheetInfo = {
+    courses: [], contact: null, students: 0, skipped: [], info: {},
+  };
   const headerIdx = officialHeaderIndex(table);
-  if (headerIdx < 0) return { rows: [], warnings: ["No official-layout header row found"] };
+  if (headerIdx < 0) return { rows: [], warnings: ["No official-layout header row found"], info: empty };
   const header = table[headerIdx] ?? [];
 
   const firstSummary = header.findIndex((c) => summaryColumn(c));
@@ -415,7 +465,7 @@ export function parseOfficialSheetTable(
     const m = normUp(cell).replace(/\s+/g, " ").match(COURSE_CODE_RE);
     if (m) courses.push({ col, code: `${m[1]}${m[2]}`, units: null });
   });
-  if (courses.length === 0) return { rows: [], warnings: ["No course codes found in the header row"] };
+  if (courses.length === 0) return { rows: [], warnings: ["No course codes found in the header row"], info: empty };
   const firstCourseCol = courses[0].col;
 
   // Credit-unit band: the row under the header carrying "(2)" style values.
@@ -434,34 +484,45 @@ export function parseOfficialSheetTable(
   if (warning) warnings.push(warning);
 
   const rows: MatrixRow[] = [];
-  let unreadable = 0;
+  const skipped: OfficialSheetInfo["skipped"] = [];
+  const students = new Set<string>();
   let blanks = 0;
+  let gradeMismatch = 0;
 
   for (let i = Math.max(headerIdx + 1, unitRow + 1); i < table.length; i++) {
     const r = table[i] ?? [];
     const identity = r.slice(0, firstCourseCol).filter((c) => /[A-Za-z]/.test(c ?? "")).join(" ");
     const m = identity.match(MATRIC_RE) ?? r.join(" ").match(MATRIC_RE);
+    const nameOnly = identity
+      .replace(MATRIC_RE, "")
+      .replace(/_+/g, " ")
+      .replace(/^\s*\d+\s*/, "")
+      .replace(/\s+/g, " ")
+      .trim() || null;
     if (!m) {
-      if (courses.some((c) => toNum(r[c.col]) !== null)) unreadable++;
+      if (courses.some((c) => cellScore(r[c.col]).total !== null)) {
+        skipped.push({
+          serial: (r[0] ?? "").toString().trim(),
+          name: nameOnly,
+          reason: "no matric number printed on that row",
+        });
+      }
       continue;
     }
     const matric = m[1].replace(/\s+/g, "").toUpperCase();
-    const name =
-      identity
-        .replace(MATRIC_RE, "")
-        .replace(/_+/g, " ")
-        .replace(/^\s*\d+\s*/, "")
-        .replace(/\s+/g, " ")
-        .trim() || null;
+    students.add(matric);
 
     for (const c of courses) {
-      // Cells print the score and sometimes its letter grade, e.g. "62 B".
-      const cell = (r[c.col] ?? "").toString().trim();
-      const total = toNum(cell.replace(/[A-Za-z]+\s*$/, "").trim());
+      const { total, grade } = cellScore(r[c.col]);
       if (total === null) { blanks++; continue; }
+      if (grade && total >= 0 && total <= 100) {
+        const expected =
+          total >= 70 ? "A" : total >= 60 ? "B" : total >= 50 ? "C" : total >= 45 ? "D" : total >= 40 ? "E" : "F";
+        if (grade !== expected) gradeMismatch++;
+      }
       rows.push({
         matric_number: matric,
-        student_name: name,
+        student_name: nameOnly,
         course_code: c.code,
         credit_units: c.units,
         contact_no: contact ?? 1,
@@ -473,7 +534,27 @@ export function parseOfficialSheetTable(
     }
   }
 
-  if (unreadable) warnings.push(`${unreadable} scored row(s) had no readable matric number and were skipped`);
+  for (const s of skipped) {
+    warnings.push(
+      `Row ${s.serial || "?"}${s.name ? ` (${s.name})` : ""} skipped — ${s.reason}`,
+    );
+  }
   if (blanks) warnings.push(`${blanks} course cell(s) were blank — those courses are treated as not taken`);
-  return { rows, warnings };
+  if (gradeMismatch) {
+    warnings.push(
+      `${gradeMismatch} cell(s) print a letter grade that differs from the college grading scale — the printed mark is imported unchanged, please check those`,
+    );
+  }
+  return {
+    rows,
+    warnings,
+    info: {
+      courses: courses.map((c) => ({ code: c.code, units: c.units })),
+      contact,
+      students: students.size,
+      skipped,
+      info: readInfoBlock(banner),
+    },
+  };
 }
+

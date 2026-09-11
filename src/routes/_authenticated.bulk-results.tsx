@@ -68,6 +68,24 @@ function toImportRow(r: MatrixRow): ImportRow {
   return { ...base, ca: r.ca, ca1: r.ca1, ca2: r.ca2, ca3: r.ca3, ca4: r.ca4, exam: r.exam };
 }
 
+/** One detected course column, as shown on the confirm-mapping panel. */
+type CourseMapping = {
+  detected: string;
+  code: string;
+  units: number | null;
+  include: boolean;
+};
+
+/** What the reader found in the uploaded file. */
+type SheetSummary = {
+  layout: string;
+  students: number;
+  courses: number;
+  contact: number | null;
+  info: Record<string, string>;
+  skipped: number;
+};
+
 function BulkResultsPage() {
   const ctxFn = useServerFn(getImportContext);
   const runFn = useServerFn(runBulkResultImport);
@@ -88,6 +106,11 @@ function BulkResultsPage() {
   const [committed, setCommitted] = useState<ImportReport | null>(null);
   const [validation, setValidation] = useState<ValidationReport | null>(null);
   const [recompute, setRecompute] = useState<{ done: number; total: number; running: boolean } | null>(null);
+  const [sourceRows, setSourceRows] = useState<MatrixRow[]>([]);
+  const [mapping, setMapping] = useState<CourseMapping[]>([]);
+  const [sheetSummary, setSheetSummary] = useState<SheetSummary | null>(null);
+  const [readNotes, setReadNotes] = useState<string[]>([]);
+
 
   const dryRun = useMutation({
     mutationFn: () => runFn({ data: { session_name: sessionName, publish, dry_run: true, rows } }),
@@ -134,6 +157,30 @@ function BulkResultsPage() {
 
   const ready = sessionName.trim().length > 0 && rows.length > 0;
 
+  /** Re-applies the confirmed course mapping to the rows read from the sheet. */
+  function applyMapping(source: MatrixRow[], map: CourseMapping[]) {
+    const by = new Map(map.map((m) => [m.detected, m]));
+    const out: ImportRow[] = [];
+    for (const r of source) {
+      const m = by.get(r.course_code);
+      if (m && !m.include) continue;
+      out.push(
+        toImportRow({
+          ...r,
+          course_code: (m?.code ?? r.course_code).trim().toUpperCase(),
+          credit_units: m?.units ?? r.credit_units,
+        }),
+      );
+    }
+    setRows(out);
+  }
+
+  function updateMapping(detected: string, patch: Partial<CourseMapping>) {
+    const next = mapping.map((m) => (m.detected === detected ? { ...m, ...patch } : m));
+    setMapping(next);
+    applyMapping(sourceRows, next);
+  }
+
   async function handleFile(file: File) {
     try {
       const tables = await readTabularFile(file);
@@ -142,18 +189,38 @@ function BulkResultsPage() {
         return;
       }
       const all: ImportRow[] = [];
+      const source: MatrixRow[] = [];
       const errs: string[] = [];
       const warns: string[] = [];
+      const notes: string[] = [];
+      let map: CourseMapping[] = [];
+      let sheet: SheetSummary | null = null;
+
       for (const t of tables) {
         const tag = (m: string) => (tables.length > 1 ? `${t.name}: ${m}` : m);
+        notes.push(
+          tag(`${t.table.length} row${t.table.length === 1 ? "" : "s"} of text read from the file`),
+        );
 
-        // Official result-sheet layout (the portal's own sheet): one score cell
-        // per course, with a (CU) row and the current/previous/cumulative blocks.
+        // Official result-sheet layout: one score cell per course, with a
+        // credit-unit row and the current / previous / cumulative blocks. The
+        // reader finds the columns wherever they sit on the sheet.
         if (looksLikeOfficialSheet(t.table)) {
-          const { rows: parsed, warnings } = parseOfficialSheetTable(t.table, t.name);
+          const { rows: parsed, warnings, info } = parseOfficialSheetTable(t.table, t.name);
           warns.push(...warnings.map(tag));
           if (parsed.length === 0) continue;
-          all.push(...parsed.map(toImportRow));
+          source.push(...parsed);
+          map = info.courses.map((c) => ({
+            detected: c.code, code: c.code, units: c.units, include: true,
+          }));
+          sheet = {
+            layout: "Official grouped result sheet",
+            students: info.students,
+            courses: info.courses.length,
+            contact: info.contact,
+            info: info.info,
+            skipped: info.skipped.length,
+          };
           continue;
         }
 
@@ -162,8 +229,16 @@ function BulkResultsPage() {
           // triplet per course. Scores kept verbatim.
           const { rows: parsed, warnings } = parseMatrixTable(t.table, t.name);
           if (parsed.length === 0) continue;
-          all.push(...parsed.map(toImportRow));
+          source.push(...parsed);
           warns.push(...warnings.map(tag));
+          sheet = sheet ?? {
+            layout: "CA / EXAM / TOTAL sheet",
+            students: new Set(parsed.map((p) => p.matric_number)).size,
+            courses: new Set(parsed.map((p) => p.course_code)).size,
+            contact: parsed[0]?.contact_no ?? null,
+            info: {},
+            skipped: 0,
+          };
           continue;
         }
 
@@ -173,6 +248,20 @@ function BulkResultsPage() {
         errs.push(...errors.map(tag));
         warns.push(...warnings.map(tag));
       }
+
+      if (source.length) {
+        if (map.length === 0) {
+          const codes = new Map<string, number | null>();
+          for (const r of source) if (!codes.has(r.course_code)) codes.set(r.course_code, r.credit_units);
+          map = [...codes].map(([code, units]) => ({ detected: code, code, units, include: true }));
+        }
+        for (const r of source) all.push(toImportRow(r));
+      }
+
+      setSourceRows(source);
+      setMapping(map);
+      setSheetSummary(sheet);
+      setReadNotes(notes);
       setRows(all);
       setParseErrors(errs);
       setParseWarnings(warns);
@@ -181,18 +270,30 @@ function BulkResultsPage() {
       setCommitted(null);
       setValidation(null);
       setRecompute(null);
+
+      if (!sessionName.trim() && sheet?.info.session) {
+        const found = (ctx?.sessions ?? []).find((s) => s.startsWith(sheet!.info.session!));
+        setSessionName(found ?? `${sheet.info.session} Academic Session`);
+      }
+
       if (all.length) {
         toast.success(`${all.length} rows read from ${file.name}`);
         if (warns.length) {
           toast.warning(
-            `${warns.length} piece${warns.length === 1 ? "" : "s"} of information missing — the rows will still import, see the notice below`,
+            `${warns.length} thing${warns.length === 1 ? "" : "s"} need${warns.length === 1 ? "s" : ""} your attention — see the notice below`,
           );
         }
-      } else toast.error("No usable rows found in that file");
+      } else {
+        toast.error(
+          "Nothing could be read from that file — see the report below for what was found",
+        );
+      }
     } catch (e) {
+      setReadNotes([(e as Error).message]);
       toast.error((e as Error).message);
     }
   }
+
 
 
   function downloadTemplate() {
@@ -297,6 +398,76 @@ function BulkResultsPage() {
           </div>
         </CardContent>
       </Card>
+
+      {fileName && (sheetSummary || readNotes.length > 0) ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="font-serif">What was read from {fileName}</CardTitle>
+            <CardDescription>
+              {sheetSummary
+                ? `${sheetSummary.layout} · ${sheetSummary.students.toLocaleString()} students · ${sheetSummary.courses} course columns${sheetSummary.contact ? ` · contact/semester ${sheetSummary.contact}` : ""}`
+                : "The reader could not recognise a result table in this file."}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {sheetSummary && Object.keys(sheetSummary.info).length > 0 ? (
+              <div className="grid gap-2 text-sm sm:grid-cols-3">
+                {Object.entries(sheetSummary.info).map(([k, v]) => (
+                  <div key={k} className="rounded-md border p-2">
+                    <div className="text-xs uppercase text-muted-foreground">{k}</div>
+                    <div className="font-medium">{v}</div>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+
+            {mapping.length > 0 ? (
+              <div className="space-y-2">
+                <div className="text-sm font-medium">
+                  Confirm the course columns before previewing
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Correct a course code or its credit units here, or untick a column to leave it out.
+                  Marks are imported exactly as printed.
+                </p>
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                  {mapping.map((m) => (
+                    <div key={m.detected} className="flex items-center gap-2 rounded-md border p-2">
+                      <Switch
+                        checked={m.include}
+                        onCheckedChange={(v) => updateMapping(m.detected, { include: v })}
+                      />
+                      <Input
+                        className="h-8"
+                        value={m.code}
+                        onChange={(e) => updateMapping(m.detected, { code: e.target.value })}
+                      />
+                      <Input
+                        className="h-8 w-16"
+                        inputMode="numeric"
+                        placeholder="CU"
+                        value={m.units ?? ""}
+                        onChange={(e) =>
+                          updateMapping(m.detected, {
+                            units: e.target.value === "" ? null : Number(e.target.value),
+                          })
+                        }
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {readNotes.length > 0 ? (
+              <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">
+                {readNotes.map((n, i) => <li key={i}>{n}</li>)}
+              </ul>
+            ) : null}
+          </CardContent>
+        </Card>
+      ) : null}
+
 
       {parseErrors.length > 0 ? (
         <Alert variant="destructive">
