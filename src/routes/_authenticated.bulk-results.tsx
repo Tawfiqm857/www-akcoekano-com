@@ -182,8 +182,11 @@ function BulkResultsPage() {
   }
 
   async function handleFile(file: File) {
+    setFileName(file.name);
+    setReadNotes(["Reading the file…"]);
     try {
       const tables = await readTabularFile(file);
+
       if (tables.length === 0) {
         toast.error("No table found in that file");
         return;
