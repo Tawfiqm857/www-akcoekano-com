@@ -92,7 +92,8 @@ export const updateApplicationStatus = createServerFn({ method: "POST" })
       review_notes: data.notes ?? null,
       reviewer_id: userId,
       reviewed_at: new Date().toISOString(),
-    }).eq("id", data.id).select("id,user_id,status").maybeSingle();
+    }).eq("id", data.id)
+      .select("id,user_id,status,email,full_name,programme:programmes(name)").maybeSingle();
     if (error) throw error;
 
     if (updated) {

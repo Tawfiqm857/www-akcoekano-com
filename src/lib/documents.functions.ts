@@ -184,6 +184,26 @@ export const reviewDocument = createServerFn({ method: "POST" })
         link: "/documents",
         category: "documents",
       });
+
+      // Email the owner as well (suppressed/unreachable recipients are a normal skip).
+      const { data: owner } = await supabaseAdmin
+        .from("profiles").select("email,full_name").eq("id", updated.owner_id).maybeSingle();
+      if (owner?.email) {
+        try {
+          const { sendTemplateEmail } = await import("@/lib/email-templates/send-email");
+          await sendTemplateEmail("document-review", owner.email, {
+            templateData: {
+              full_name: owner.full_name,
+              document_label: label,
+              status: updated.status,
+              review_notes: data.notes ?? null,
+            },
+            idempotencyKey: `document-review-${updated.id}-${updated.status}`,
+          });
+        } catch (e) {
+          console.error("document-review email failed", e);
+        }
+      }
     }
     return { ok: true };
   });
