@@ -92,7 +92,8 @@ export const updateApplicationStatus = createServerFn({ method: "POST" })
       review_notes: data.notes ?? null,
       reviewer_id: userId,
       reviewed_at: new Date().toISOString(),
-    }).eq("id", data.id).select("id,user_id,status").maybeSingle();
+    }).eq("id", data.id)
+      .select("id,user_id,status,email,full_name,programme:programmes(name)").maybeSingle();
     if (error) throw error;
 
     if (updated) {
@@ -112,6 +113,25 @@ export const updateApplicationStatus = createServerFn({ method: "POST" })
         link: "/admissions/status",
         category: "admissions",
       });
+
+      // Email the applicant too (suppressed/unreachable recipients are a normal skip).
+      if (updated.email) {
+        try {
+          const { sendTemplateEmail } = await import("@/lib/email-templates/send-email");
+          const programme = (updated as { programme?: { name?: string } | null }).programme;
+          await sendTemplateEmail("application-decision", updated.email, {
+            templateData: {
+              full_name: updated.full_name,
+              status: updated.status,
+              review_notes: data.notes ?? null,
+              programme_name: programme?.name ?? null,
+            },
+            idempotencyKey: `application-decision-${updated.id}-${updated.status}`,
+          });
+        } catch (e) {
+          console.error("application-decision email failed", e);
+        }
+      }
     }
     return { ok: true };
   });
