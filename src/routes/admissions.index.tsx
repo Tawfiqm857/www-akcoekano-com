@@ -8,7 +8,7 @@ import { Reveal, Stagger, StaggerItem } from "@/components/motion/Reveal";
 import { ADMISSION_PROGRAMMES, REQUIREMENTS, TIMELINE } from "@/lib/admissions-frontend";
 import graduation from "@/assets/graduation.jpg";
 
-const SITE_URL = "https://academic-hub-ng.lovable.app";
+const SITE_URL = "https://www.akcoekano.com";
 const TITLE = "Admissions — Aminu Kano College of Education";
 const DESC =
   "Apply to Aminu Kano College of Education, Kano: NCE, affiliated degree, diploma and PGDE programmes, entry requirements and the admission timeline.";

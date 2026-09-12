@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { SiteLayout } from "@/components/site/SiteLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-const SITE_URL = "https://academic-hub-ng.lovable.app";
+const SITE_URL = "https://www.akcoekano.com";
 const TITLE = "About AKCOE — Aminu Kano College of Education, Kano";
 const DESC =
   "Vision, mission, core values and academic structure of Aminu Kano College of Education, Kano — NCE, diploma and FUDMA-affiliated degree programmes.";

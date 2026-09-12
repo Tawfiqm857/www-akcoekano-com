@@ -4,7 +4,7 @@ import { SiteLayout } from "@/components/site/SiteLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-const SITE_URL = "https://academic-hub-ng.lovable.app";
+const SITE_URL = "https://www.akcoekano.com";
 const TITLE = "Contact AKCOE — Aminu Kano College of Education Portal";
 const DESC =
   "Reach Aminu Kano College of Education, Kano: campus address, email, registry and portal support for students, lecturers and staff.";

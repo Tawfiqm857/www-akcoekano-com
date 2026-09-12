@@ -22,7 +22,7 @@ import lectureHall from "@/assets/lecture-hall.jpg";
 import graduation from "@/assets/graduation.jpg";
 import library from "@/assets/library.jpg";
 
-const SITE_URL = "https://academic-hub-ng.lovable.app";
+const SITE_URL = "https://www.akcoekano.com";
 const OG_IMAGE =
   "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/08860a6d-e594-4a03-87d2-3718c2b02932";
 const TITLE = "AKCOE Portal — Aminu Kano College of Education";
