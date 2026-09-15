@@ -39,8 +39,8 @@ export const getDefaultTemplates = createServerFn({ method: "GET" })
       .from("document_templates")
       .select("kind, config")
       .eq("is_default", true);
-    const out: Record<string, unknown> = {};
-    for (const r of data ?? []) out[r.kind] = r.config;
+    const out: { result_sheet?: any; transcript?: any } = {};
+    for (const r of data ?? []) (out as any)[r.kind] = r.config;
     return out;
   });
 
