@@ -1,25 +1,28 @@
 import akceLogo from "@/assets/akce-logo.asset.json";
+import { getTranscriptBranding } from "@/lib/doc-branding";
 
 export function TranscriptView({ data, official, serial }: { data: any; official: boolean; serial?: string | null }) {
   const { student, profile, semesters, totals } = data;
+  // Wording and signatories come from the editable transcript layout.
+  const brand = getTranscriptBranding();
   return (
     <div className="print-sheet relative">
       {!official && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center z-0">
           <div className="rotate-[-30deg] text-6xl md:text-8xl font-serif font-bold text-black/5 select-none whitespace-nowrap">
-            UNOFFICIAL · STUDENT COPY
+            {brand.watermark_text}
           </div>
         </div>
       )}
       <div className="relative z-10">
         <header className="text-center border-b-2 border-black pb-3 mb-4">
           <div className="flex items-center justify-center gap-3">
-            <img src={akceLogo.url} alt="AKCOE" className="h-16 w-16 object-contain" />
+            {brand.show_crest ? <img src={akceLogo.url} alt="AKCOE" className="h-16 w-16 object-contain" /> : null}
             <div>
-              <h1 className="font-serif text-xl font-bold tracking-wide">AMINU KANO COLLEGE OF EDUCATION</h1>
-              <div className="text-[11px] uppercase tracking-widest">Office of the Registrar</div>
+              <h1 className="font-serif text-xl font-bold tracking-wide">{brand.institution}</h1>
+              <div className="text-[11px] uppercase tracking-widest">{brand.office_line}</div>
               <div className="text-[11px] mt-1">
-                {official ? "Official Academic Transcript" : "Academic Transcript (Unofficial)"}
+                {official ? brand.official_title : brand.unofficial_title}
               </div>
               {serial && <div className="text-[10px] mt-0.5 font-mono">Serial: {serial}</div>}
             </div>
@@ -96,8 +99,7 @@ export function TranscriptView({ data, official, serial }: { data: any; official
 
           {official ? (
             <div className="grid grid-cols-2 gap-8 mt-6">
-              <SignatoryBlock label="Registrar" />
-              <SignatoryBlock label="Provost" />
+              {brand.signatories.map((label) => <SignatoryBlock key={label} label={label} />)}
               <div>
                 <div className="text-[10px] uppercase tracking-widest">Date issued</div>
                 <div>{new Date().toLocaleDateString()}</div>
@@ -105,7 +107,7 @@ export function TranscriptView({ data, official, serial }: { data: any; official
             </div>
           ) : (
             <div className="italic text-muted-foreground">
-              This is an unofficial student copy. Official transcripts bear the Registrar's signature and a serial number issued by the Office of the Registrar.
+              {brand.footer_note}
             </div>
           )}
         </section>

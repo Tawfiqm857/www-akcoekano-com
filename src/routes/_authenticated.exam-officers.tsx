@@ -22,7 +22,7 @@ export const Route = createFileRoute("/_authenticated/exam-officers")({
   component: ExamOfficersPage,
 });
 
-type ScopeType = "programme" | "department" | "faculty";
+type ScopeType = "programme" | "department" | "faculty" | "college";
 
 function ExamOfficersPage() {
   const qc = useQueryClient();
@@ -46,13 +46,14 @@ function ExamOfficersPage() {
   const [scopeId, setScopeId] = useState("");
 
   const scopeOptions = useMemo(() => {
-    if (!struct) return [];
+    if (!struct || scopeType === "college") return [];
     if (scopeType === "faculty") return struct.faculties.map((f: any) => ({ id: f.id, label: `${f.code} — ${f.name}` }));
     if (scopeType === "department") return struct.departments.map((d: any) => ({ id: d.id, label: `${d.code} — ${d.name}` }));
     return struct.programmes.map((p: any) => ({ id: p.id, label: `${p.code} — ${p.name}` }));
   }, [struct, scopeType]);
 
   const scopeLabel = (row: any) => {
+    if (row.scope_type === "college") return "Whole college";
     const list = row.scope_type === "faculty" ? struct?.faculties
       : row.scope_type === "department" ? struct?.departments
       : struct?.programmes;
@@ -60,8 +61,9 @@ function ExamOfficersPage() {
     return found ? `${found.code ?? ""} ${found.name ?? ""}`.trim() : row.scope_id.slice(0, 8);
   };
 
+  const isCollege = scopeType === "college";
   const save = useMutation({
-    mutationFn: () => setFn({ data: { user_id: userId, scope_type: scopeType, scope_id: scopeId } }),
+    mutationFn: () => setFn({ data: { user_id: userId, scope_type: scopeType, scope_id: isCollege ? undefined : scopeId } }),
     onSuccess: () => { toast.success("Scope assigned"); setUserId(""); setScopeId(""); qc.invalidateQueries({ queryKey: ["exam-officers"] }); },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -76,8 +78,9 @@ function ExamOfficersPage() {
       <div>
         <h2 className="font-serif text-2xl text-primary">Examination Officers</h2>
         <p className="text-sm text-muted-foreground">
-          Assign a programme, department, or faculty scope to any user who already has the <code>examination_officer</code> role
-          (granted from Users &amp; Roles).
+          Assign a programme, department, faculty or whole-college scope to any user who already has the{" "}
+          <code>examination_officer</code> role (granted from Users &amp; Roles). A College Examination Officer sees
+          examinations across every department.
         </p>
       </div>
 
@@ -102,15 +105,22 @@ function ExamOfficersPage() {
               <SelectItem value="programme">Programme</SelectItem>
               <SelectItem value="department">Department</SelectItem>
               <SelectItem value="faculty">Faculty</SelectItem>
+              <SelectItem value="college">Whole college</SelectItem>
             </SelectContent>
           </Select>
-          <Select value={scopeId} onValueChange={setScopeId}>
-            <SelectTrigger><SelectValue placeholder={`Select ${scopeType}`} /></SelectTrigger>
-            <SelectContent>
-              {scopeOptions.map((o: any) => <SelectItem key={o.id} value={o.id}>{o.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Button disabled={!userId || !scopeId || save.isPending} onClick={() => save.mutate()}>
+          {isCollege ? (
+            <div className="flex items-center rounded-md border border-dashed px-3 text-sm text-muted-foreground">
+              Covers every department
+            </div>
+          ) : (
+            <Select value={scopeId} onValueChange={setScopeId}>
+              <SelectTrigger><SelectValue placeholder={`Select ${scopeType}`} /></SelectTrigger>
+              <SelectContent>
+                {scopeOptions.map((o: any) => <SelectItem key={o.id} value={o.id}>{o.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          )}
+          <Button disabled={!userId || (!isCollege && !scopeId) || save.isPending} onClick={() => save.mutate()}>
             <Plus className="h-4 w-4 mr-2" /> Assign
           </Button>
         </CardContent>

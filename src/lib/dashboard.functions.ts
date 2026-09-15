@@ -354,8 +354,17 @@ export const getExamOfficerOverview = createServerFn({ method: "GET" })
     const deptIds = new Set<string>();
     const scopes: { type: string; name: string }[] = [];
 
+    // College-wide officer covers every department.
+    if (eo.some((s: any) => s.scope_type === "college")) {
+      scopes.push({ type: "College", name: "All departments" });
+      const { data: allDepts } = await supabase.from("departments").select("id");
+      for (const d of allDepts ?? []) deptIds.add(d.id);
+    }
+
     for (const s of eo) {
-      if (s.scope_type === "department") {
+      if (s.scope_type === "college") {
+        continue;
+      } else if (s.scope_type === "department") {
         const { data: d } = await supabase.from("departments").select("id,name").eq("id", s.scope_id).maybeSingle();
         if (d) { deptIds.add(d.id); scopes.push({ type: "Department", name: d.name }); }
       } else if (s.scope_type === "faculty") {

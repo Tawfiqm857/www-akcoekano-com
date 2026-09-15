@@ -34,14 +34,16 @@ import {
 import { listSheetLayouts, resetSheetLayout, saveSheetLayout } from "@/lib/sheet-layout.functions";
 import { downloadOfficialSheets } from "@/lib/official-export";
 import { ColumnEditor } from "@/components/portal/ColumnEditor";
+import { getResultSheetBranding } from "@/lib/doc-branding";
 
 export { buildOfficialSheets };
 export type { OfficialSheet };
 
-export const INSTITUTION = "Aminu Kano College of Education, Kano";
-export const AWARDING_BODY = "FEDERAL UNIVERSITY DUTSIN-MA";
-export const AWARDING_ADDRESS = "P.M.B. 5001 KATSINA STATE";
-export const SHEET_TITLE = "AFFILIATED COLLEGES OF EDUCATION EXAMINATION RESULT SHEET";
+/**
+ * Heading wording comes from the editable result-sheet layout (Document
+ * Layouts page); these fall back to the college defaults.
+ */
+const heading = () => getResultSheetBranding();
 
 const layoutKey = (sheet: OfficialSheet) =>
   `${sheet.department_id}|${sheet.level_id}|${sheet.semester_id}`;
@@ -197,18 +199,20 @@ export function OfficialResultSheetGroup({
           <Card key={sheet.key} className="overflow-hidden">
             <div className="border-b bg-muted/40 px-4 py-3">
               <div className="flex flex-col items-center gap-1">
-                <img src={akceLogo.url} alt="College crest" className="h-14 w-14 object-contain" />
+                {heading().show_crest ? (
+                  <img src={akceLogo.url} alt="College crest" className="h-14 w-14 object-contain" />
+                ) : null}
                 <div className="text-center font-serif text-sm font-bold uppercase tracking-wide text-primary">
-                  {AWARDING_BODY}
+                  {heading().awarding_body}
                 </div>
-                <div className="text-center text-[11px] text-muted-foreground">{AWARDING_ADDRESS}</div>
+                <div className="text-center text-[11px] text-muted-foreground">{heading().awarding_address}</div>
                 <div className="text-center text-[11px] font-semibold uppercase tracking-widest">
-                  {SHEET_TITLE}
+                  {heading().sheet_title}
                 </div>
               </div>
 
               <dl className="mx-auto mt-3 max-w-4xl space-y-1 text-xs">
-                <Field label="Institution" value={INSTITUTION} />
+                <Field label="Institution" value={heading().institution} />
                 <Field label="Department" value={blankRule(sheet.department_name)} />
                 <Field label="Programme of Study" value={blankRule(sheet.programme_name)} />
                 <div className="grid gap-1 sm:grid-cols-3">
@@ -392,12 +396,12 @@ export function printOfficialSheets(
       const open = layout.open ?? "";
       return `
       <section>
-        <div class="crest"><img src="${esc(logoSrc)}" alt="crest"></div>
-        <h1>${esc(AWARDING_BODY)}</h1>
-        <div class="sub">${esc(AWARDING_ADDRESS)}</div>
-        <div class="doc">${esc(SHEET_TITLE)}</div>
+        ${heading().show_crest ? `<div class="crest"><img src="${esc(logoSrc)}" alt="crest"></div>` : ""}
+        <h1>${esc(heading().awarding_body)}</h1>
+        <div class="sub">${esc(heading().awarding_address)}</div>
+        <div class="doc">${esc(heading().sheet_title)}</div>
         <div class="fields">
-          <div><b>INSTITUTION:</b> <u>${esc(INSTITUTION)}</u></div>
+          <div><b>INSTITUTION:</b> <u>${esc(heading().institution)}</u></div>
           <div><b>DEPARTMENT:</b> <u>${esc(blankRule(sheet.department_name))}</u></div>
           <div><b>PROGRAMME OF STUDY:</b> <u>${esc(blankRule(sheet.programme_name))}</u></div>
           <div class="triple">

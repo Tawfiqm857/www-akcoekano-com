@@ -614,6 +614,77 @@ export type Database = {
         }
         Relationships: []
       }
+      document_template_versions: {
+        Row: {
+          changed_by: string | null
+          config: Json
+          created_at: string
+          id: string
+          template_id: string
+          version: number
+        }
+        Insert: {
+          changed_by?: string | null
+          config: Json
+          created_at?: string
+          id?: string
+          template_id: string
+          version: number
+        }
+        Update: {
+          changed_by?: string | null
+          config?: Json
+          created_at?: string
+          id?: string
+          template_id?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "document_template_versions_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "document_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      document_templates: {
+        Row: {
+          config: Json
+          created_at: string
+          created_by: string | null
+          id: string
+          is_default: boolean
+          kind: string
+          name: string
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          config?: Json
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_default?: boolean
+          kind: string
+          name: string
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          config?: Json
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_default?: boolean
+          kind?: string
+          name?: string
+          updated_at?: string
+          version?: number
+        }
+        Relationships: []
+      }
       documents: {
         Row: {
           application_id: string | null
@@ -2022,6 +2093,63 @@ export type Database = {
           },
         ]
       }
+      student_clearances: {
+        Row: {
+          cleared_at: string | null
+          cleared_by: string | null
+          created_at: string
+          documents_complete: boolean
+          id: string
+          notes: string | null
+          records_verified: boolean
+          registration_approved: boolean
+          session_id: string
+          student_id: string
+          updated_at: string
+        }
+        Insert: {
+          cleared_at?: string | null
+          cleared_by?: string | null
+          created_at?: string
+          documents_complete?: boolean
+          id?: string
+          notes?: string | null
+          records_verified?: boolean
+          registration_approved?: boolean
+          session_id: string
+          student_id: string
+          updated_at?: string
+        }
+        Update: {
+          cleared_at?: string | null
+          cleared_by?: string | null
+          created_at?: string
+          documents_complete?: boolean
+          id?: string
+          notes?: string | null
+          records_verified?: boolean
+          registration_approved?: boolean
+          session_id?: string
+          student_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_clearances_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "academic_sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_clearances_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       students: {
         Row: {
           auth_user_id: string | null
@@ -2299,7 +2427,7 @@ export type Database = {
         | "rejected"
         | "matriculated"
       document_status: "pending" | "accepted" | "rejected"
-      exam_scope_type: "programme" | "department" | "faculty"
+      exam_scope_type: "programme" | "department" | "faculty" | "college"
       graduation_status: "draft" | "pending_senate" | "approved" | "rejected"
       payment_status: "pending" | "verified" | "failed" | "refunded"
       policy_status:
@@ -2489,7 +2617,7 @@ export const Constants = {
         "matriculated",
       ],
       document_status: ["pending", "accepted", "rejected"],
-      exam_scope_type: ["programme", "department", "faculty"],
+      exam_scope_type: ["programme", "department", "faculty", "college"],
       graduation_status: ["draft", "pending_senate", "approved", "rejected"],
       payment_status: ["pending", "verified", "failed", "refunded"],
       policy_status: [

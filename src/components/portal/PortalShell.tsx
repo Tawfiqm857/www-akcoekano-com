@@ -7,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   LayoutDashboard, User, BookOpen, ClipboardList, Users, Building2, FileCheck2,
   Wallet, GraduationCap, LogOut, Menu, X, Bell, Award, Settings, TrendingUp, Megaphone, AlertTriangle, Archive, CalendarRange, Upload,
-  PanelLeftClose, PanelLeftOpen,
+  PanelLeftClose, PanelLeftOpen, IdCard, ScrollText, ClipboardCheck,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -60,7 +60,10 @@ const NAV: NavItem[] = [
   { to: "/scoped-results", label: "Scoped Results", group: "Results", icon: FileCheck2, roles: ["examination_officer"] },
   { to: "/exam-schedule", label: "Exam Timetable", group: "Results", icon: CalendarRange, roles: ["examination_officer","registry","super_admin","ict_admin"] },
   { to: "/allocations", label: "Lecturer Allocations", group: "Academics", icon: Users, roles: ["examination_officer","registry","super_admin","ict_admin"] },
-  // Soft-launched (unlinked): /exam-officers
+  { to: "/exam-officers", label: "Examination Officers", group: "Academics", icon: Users, roles: ["registry","super_admin","ict_admin","provost"] },
+  { to: "/id-card", label: "ID Card", group: "Academics", icon: IdCard, roles: ["student","registry","super_admin","ict_admin","examination_officer"] },
+  { to: "/exam-card", label: "Exam Card", group: "Academics", icon: ScrollText, roles: ["student","registry","super_admin","ict_admin","examination_officer"] },
+  { to: "/clearance", label: "Clearance", group: "Academics", icon: ClipboardCheck, roles: ["student","registry","super_admin","ict_admin","provost","dean","hod","bursary"] },
   { to: "/reports", label: "Reports", group: "Administration", icon: TrendingUp, roles: ["provost","super_admin","ict_admin"] },
   { to: "/announcements", label: "Announcements", group: "Administration", icon: Megaphone, roles: ["provost","registry","super_admin","ict_admin","dean"] },
   { to: "/applications", label: "Admissions", group: "Administration", icon: GraduationCap, roles: ["registry","super_admin","ict_admin","provost"] },
