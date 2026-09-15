@@ -87,6 +87,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const getUser = useServerFn(getPortalUser);
+  const getDocDefaultsFn = useServerFn(getDocDefaults);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
   useEffect(() => {
@@ -124,7 +125,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
   // (screen, PDF, Word and print) all use the same editable wording.
   const { data: docDefaults } = useQuery({
     queryKey: ["doc-template-defaults"],
-    queryFn: () => getDocDefaults(),
+    queryFn: () => getDocDefaultsFn(),
     staleTime: 300_000,
     enabled: hasSession === true,
   });
