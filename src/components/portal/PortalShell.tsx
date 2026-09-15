@@ -7,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   LayoutDashboard, User, BookOpen, ClipboardList, Users, Building2, FileCheck2,
   Wallet, GraduationCap, LogOut, Menu, X, Bell, Award, Settings, TrendingUp, Megaphone, AlertTriangle, Archive, CalendarRange, Upload,
-  PanelLeftClose, PanelLeftOpen, IdCard, ScrollText, ClipboardCheck,
+  PanelLeftClose, PanelLeftOpen, IdCard, ScrollText, ClipboardCheck, LayoutTemplate,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,8 @@ import { FEATURE_FLAGS } from "@/lib/feature-flags";
 import { ThemeToggle } from "@/components/portal/ThemeToggle";
 import { PacedPage } from "@/components/portal/PacedPage";
 import { isPaceExcluded } from "@/lib/pace";
+import { getDefaultTemplates as getDocDefaults } from "@/lib/doc-templates.functions";
+import { setResultSheetBranding, setTranscriptBranding } from "@/lib/doc-branding";
 
 
 type NavGroup = "Overview" | "Academics" | "Results" | "Administration";
@@ -71,6 +73,7 @@ const NAV: NavItem[] = [
   { to: "/departments", label: "Departments", group: "Administration", icon: Building2, roles: ["super_admin","ict_admin","registry","dean","provost"] },
   { to: "/users", label: "Users & Roles", group: "Administration", icon: Users, roles: ["super_admin","ict_admin"] },
   { to: "/audit-logs", label: "Audit Log", group: "Administration", icon: ClipboardList, roles: ["super_admin","ict_admin"] },
+  { to: "/document-layouts", label: "Document Layouts", group: "Administration", icon: LayoutTemplate, roles: ["super_admin","ict_admin"] },
 
   { to: "/graduation", label: "Graduation", group: "Results", icon: GraduationCap, roles: ["registry","super_admin","ict_admin","provost"] },
   { to: "/standing", label: "Academic Standing", group: "Results", icon: AlertTriangle, roles: ["registry","super_admin","ict_admin","provost","dean","hod"] },
