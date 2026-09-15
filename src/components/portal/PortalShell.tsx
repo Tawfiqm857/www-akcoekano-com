@@ -117,6 +117,22 @@ export function PortalShell({ children }: { children: ReactNode }) {
     enabled: hasSession === true,
   });
 
+  // Apply the college's saved document layouts so result sheets and transcripts
+  // (screen, PDF, Word and print) all use the same editable wording.
+  const { data: docDefaults } = useQuery({
+    queryKey: ["doc-template-defaults"],
+    queryFn: () => getDocDefaults(),
+    staleTime: 300_000,
+    enabled: hasSession === true,
+  });
+  useEffect(() => {
+    if (!docDefaults) return;
+    if (docDefaults.result_sheet) setResultSheetBranding(docDefaults.result_sheet);
+    if (docDefaults.transcript) setTranscriptBranding(docDefaults.transcript);
+  }, [docDefaults]);
+
+
+
   // First-login gate:
   //  - staff/admin-created accounts (profiles.must_change_password) MUST change the
   //    temporary password before reaching anything else;
