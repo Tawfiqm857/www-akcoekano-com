@@ -17,7 +17,7 @@ import { CreateStaffAccountCard } from "@/components/admin/CreateStaffAccountCar
 import { PasswordResetRequestsCard } from "@/components/admin/PasswordResetRequestsCard";
 
 
-const ROLES: AppRole[] = ["super_admin","ict_admin","registry","bursary","dean","hod","lecturer","student","applicant"];
+const ROLES: AppRole[] = ["super_admin","ict_admin","registry","bursary","provost","dean","hod","examination_officer","lecturer","student","applicant"];
 
 
 export const Route = createFileRoute("/_authenticated/users")({

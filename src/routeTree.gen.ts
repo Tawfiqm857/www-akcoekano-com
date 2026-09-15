@@ -18,6 +18,7 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdmissionsIndexRouteImport } from './routes/admissions.index'
+import { Route as VerifyMatricRouteImport } from './routes/verify.$matric'
 import { Route as AdmissionsStatusRouteImport } from './routes/admissions.status'
 import { Route as AdmissionsApplyRouteImport } from './routes/admissions.apply'
 import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated.users'
@@ -33,15 +34,19 @@ import { Route as AuthenticatedResultCycleRouteImport } from './routes/_authenti
 import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticated.reports'
 import { Route as AuthenticatedRegistrationRouteImport } from './routes/_authenticated.registration'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated.profile'
+import { Route as AuthenticatedIdCardRouteImport } from './routes/_authenticated.id-card'
 import { Route as AuthenticatedGraduationRouteImport } from './routes/_authenticated.graduation'
 import { Route as AuthenticatedFirstLoginRouteImport } from './routes/_authenticated.first-login'
 import { Route as AuthenticatedFeesRouteImport } from './routes/_authenticated.fees'
 import { Route as AuthenticatedExamScheduleRouteImport } from './routes/_authenticated.exam-schedule'
 import { Route as AuthenticatedExamOfficersRouteImport } from './routes/_authenticated.exam-officers'
+import { Route as AuthenticatedExamCardRouteImport } from './routes/_authenticated.exam-card'
 import { Route as AuthenticatedDocumentsRouteImport } from './routes/_authenticated.documents'
+import { Route as AuthenticatedDocumentLayoutsRouteImport } from './routes/_authenticated.document-layouts'
 import { Route as AuthenticatedDepartmentsRouteImport } from './routes/_authenticated.departments'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated.dashboard'
 import { Route as AuthenticatedCoursesRouteImport } from './routes/_authenticated.courses'
+import { Route as AuthenticatedClearanceRouteImport } from './routes/_authenticated.clearance'
 import { Route as AuthenticatedBulkResultsRouteImport } from './routes/_authenticated.bulk-results'
 import { Route as AuthenticatedAuditLogsRouteImport } from './routes/_authenticated.audit-logs'
 import { Route as AuthenticatedApprovalsRouteImport } from './routes/_authenticated.approvals'
@@ -107,6 +112,11 @@ const IndexRoute = IndexRouteImport.update({
 const AdmissionsIndexRoute = AdmissionsIndexRouteImport.update({
   id: '/admissions/',
   path: '/admissions/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VerifyMatricRoute = VerifyMatricRouteImport.update({
+  id: '/verify/$matric',
+  path: '/verify/$matric',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdmissionsStatusRoute = AdmissionsStatusRouteImport.update({
@@ -189,6 +199,11 @@ const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedIdCardRoute = AuthenticatedIdCardRouteImport.update({
+  id: '/id-card',
+  path: '/id-card',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 const AuthenticatedGraduationRoute = AuthenticatedGraduationRouteImport.update({
   id: '/graduation',
   path: '/graduation',
@@ -216,11 +231,22 @@ const AuthenticatedExamOfficersRoute =
     path: '/exam-officers',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedExamCardRoute = AuthenticatedExamCardRouteImport.update({
+  id: '/exam-card',
+  path: '/exam-card',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 const AuthenticatedDocumentsRoute = AuthenticatedDocumentsRouteImport.update({
   id: '/documents',
   path: '/documents',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedDocumentLayoutsRoute =
+  AuthenticatedDocumentLayoutsRouteImport.update({
+    id: '/document-layouts',
+    path: '/document-layouts',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedDepartmentsRoute =
   AuthenticatedDepartmentsRouteImport.update({
     id: '/departments',
@@ -235,6 +261,11 @@ const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
 const AuthenticatedCoursesRoute = AuthenticatedCoursesRouteImport.update({
   id: '/courses',
   path: '/courses',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedClearanceRoute = AuthenticatedClearanceRouteImport.update({
+  id: '/clearance',
+  path: '/clearance',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedBulkResultsRoute =
@@ -380,15 +411,19 @@ export interface FileRoutesByFullPath {
   '/approvals': typeof AuthenticatedApprovalsRoute
   '/audit-logs': typeof AuthenticatedAuditLogsRoute
   '/bulk-results': typeof AuthenticatedBulkResultsRoute
+  '/clearance': typeof AuthenticatedClearanceRoute
   '/courses': typeof AuthenticatedCoursesRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/departments': typeof AuthenticatedDepartmentsRoute
+  '/document-layouts': typeof AuthenticatedDocumentLayoutsRoute
   '/documents': typeof AuthenticatedDocumentsRoute
+  '/exam-card': typeof AuthenticatedExamCardRoute
   '/exam-officers': typeof AuthenticatedExamOfficersRoute
   '/exam-schedule': typeof AuthenticatedExamScheduleRoute
   '/fees': typeof AuthenticatedFeesRoute
   '/first-login': typeof AuthenticatedFirstLoginRoute
   '/graduation': typeof AuthenticatedGraduationRoute
+  '/id-card': typeof AuthenticatedIdCardRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/registration': typeof AuthenticatedRegistrationRoute
   '/reports': typeof AuthenticatedReportsRoute
@@ -404,6 +439,7 @@ export interface FileRoutesByFullPath {
   '/users': typeof AuthenticatedUsersRoute
   '/admissions/apply': typeof AdmissionsApplyRoute
   '/admissions/status': typeof AdmissionsStatusRoute
+  '/verify/$matric': typeof VerifyMatricRoute
   '/admissions/': typeof AdmissionsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -436,15 +472,19 @@ export interface FileRoutesByTo {
   '/approvals': typeof AuthenticatedApprovalsRoute
   '/audit-logs': typeof AuthenticatedAuditLogsRoute
   '/bulk-results': typeof AuthenticatedBulkResultsRoute
+  '/clearance': typeof AuthenticatedClearanceRoute
   '/courses': typeof AuthenticatedCoursesRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/departments': typeof AuthenticatedDepartmentsRoute
+  '/document-layouts': typeof AuthenticatedDocumentLayoutsRoute
   '/documents': typeof AuthenticatedDocumentsRoute
+  '/exam-card': typeof AuthenticatedExamCardRoute
   '/exam-officers': typeof AuthenticatedExamOfficersRoute
   '/exam-schedule': typeof AuthenticatedExamScheduleRoute
   '/fees': typeof AuthenticatedFeesRoute
   '/first-login': typeof AuthenticatedFirstLoginRoute
   '/graduation': typeof AuthenticatedGraduationRoute
+  '/id-card': typeof AuthenticatedIdCardRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/registration': typeof AuthenticatedRegistrationRoute
   '/reports': typeof AuthenticatedReportsRoute
@@ -459,6 +499,7 @@ export interface FileRoutesByTo {
   '/users': typeof AuthenticatedUsersRoute
   '/admissions/apply': typeof AdmissionsApplyRoute
   '/admissions/status': typeof AdmissionsStatusRoute
+  '/verify/$matric': typeof VerifyMatricRoute
   '/admissions': typeof AdmissionsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -493,15 +534,19 @@ export interface FileRoutesById {
   '/_authenticated/approvals': typeof AuthenticatedApprovalsRoute
   '/_authenticated/audit-logs': typeof AuthenticatedAuditLogsRoute
   '/_authenticated/bulk-results': typeof AuthenticatedBulkResultsRoute
+  '/_authenticated/clearance': typeof AuthenticatedClearanceRoute
   '/_authenticated/courses': typeof AuthenticatedCoursesRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/departments': typeof AuthenticatedDepartmentsRoute
+  '/_authenticated/document-layouts': typeof AuthenticatedDocumentLayoutsRoute
   '/_authenticated/documents': typeof AuthenticatedDocumentsRoute
+  '/_authenticated/exam-card': typeof AuthenticatedExamCardRoute
   '/_authenticated/exam-officers': typeof AuthenticatedExamOfficersRoute
   '/_authenticated/exam-schedule': typeof AuthenticatedExamScheduleRoute
   '/_authenticated/fees': typeof AuthenticatedFeesRoute
   '/_authenticated/first-login': typeof AuthenticatedFirstLoginRoute
   '/_authenticated/graduation': typeof AuthenticatedGraduationRoute
+  '/_authenticated/id-card': typeof AuthenticatedIdCardRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/registration': typeof AuthenticatedRegistrationRoute
   '/_authenticated/reports': typeof AuthenticatedReportsRoute
@@ -517,6 +562,7 @@ export interface FileRoutesById {
   '/_authenticated/users': typeof AuthenticatedUsersRoute
   '/admissions/apply': typeof AdmissionsApplyRoute
   '/admissions/status': typeof AdmissionsStatusRoute
+  '/verify/$matric': typeof VerifyMatricRoute
   '/admissions/': typeof AdmissionsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -551,15 +597,19 @@ export interface FileRouteTypes {
     | '/approvals'
     | '/audit-logs'
     | '/bulk-results'
+    | '/clearance'
     | '/courses'
     | '/dashboard'
     | '/departments'
+    | '/document-layouts'
     | '/documents'
+    | '/exam-card'
     | '/exam-officers'
     | '/exam-schedule'
     | '/fees'
     | '/first-login'
     | '/graduation'
+    | '/id-card'
     | '/profile'
     | '/registration'
     | '/reports'
@@ -575,6 +625,7 @@ export interface FileRouteTypes {
     | '/users'
     | '/admissions/apply'
     | '/admissions/status'
+    | '/verify/$matric'
     | '/admissions/'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
@@ -607,15 +658,19 @@ export interface FileRouteTypes {
     | '/approvals'
     | '/audit-logs'
     | '/bulk-results'
+    | '/clearance'
     | '/courses'
     | '/dashboard'
     | '/departments'
+    | '/document-layouts'
     | '/documents'
+    | '/exam-card'
     | '/exam-officers'
     | '/exam-schedule'
     | '/fees'
     | '/first-login'
     | '/graduation'
+    | '/id-card'
     | '/profile'
     | '/registration'
     | '/reports'
@@ -630,6 +685,7 @@ export interface FileRouteTypes {
     | '/users'
     | '/admissions/apply'
     | '/admissions/status'
+    | '/verify/$matric'
     | '/admissions'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
@@ -663,15 +719,19 @@ export interface FileRouteTypes {
     | '/_authenticated/approvals'
     | '/_authenticated/audit-logs'
     | '/_authenticated/bulk-results'
+    | '/_authenticated/clearance'
     | '/_authenticated/courses'
     | '/_authenticated/dashboard'
     | '/_authenticated/departments'
+    | '/_authenticated/document-layouts'
     | '/_authenticated/documents'
+    | '/_authenticated/exam-card'
     | '/_authenticated/exam-officers'
     | '/_authenticated/exam-schedule'
     | '/_authenticated/fees'
     | '/_authenticated/first-login'
     | '/_authenticated/graduation'
+    | '/_authenticated/id-card'
     | '/_authenticated/profile'
     | '/_authenticated/registration'
     | '/_authenticated/reports'
@@ -687,6 +747,7 @@ export interface FileRouteTypes {
     | '/_authenticated/users'
     | '/admissions/apply'
     | '/admissions/status'
+    | '/verify/$matric'
     | '/admissions/'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
@@ -715,6 +776,7 @@ export interface RootRouteChildren {
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   AdmissionsApplyRoute: typeof AdmissionsApplyRoute
   AdmissionsStatusRoute: typeof AdmissionsStatusRoute
+  VerifyMatricRoute: typeof VerifyMatricRoute
   AdmissionsIndexRoute: typeof AdmissionsIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -788,6 +850,13 @@ declare module '@tanstack/react-router' {
       path: '/admissions'
       fullPath: '/admissions/'
       preLoaderRoute: typeof AdmissionsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/verify/$matric': {
+      id: '/verify/$matric'
+      path: '/verify/$matric'
+      fullPath: '/verify/$matric'
+      preLoaderRoute: typeof VerifyMatricRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admissions/status': {
@@ -895,6 +964,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProfileRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/id-card': {
+      id: '/_authenticated/id-card'
+      path: '/id-card'
+      fullPath: '/id-card'
+      preLoaderRoute: typeof AuthenticatedIdCardRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/graduation': {
       id: '/_authenticated/graduation'
       path: '/graduation'
@@ -930,11 +1006,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedExamOfficersRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/exam-card': {
+      id: '/_authenticated/exam-card'
+      path: '/exam-card'
+      fullPath: '/exam-card'
+      preLoaderRoute: typeof AuthenticatedExamCardRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/documents': {
       id: '/_authenticated/documents'
       path: '/documents'
       fullPath: '/documents'
       preLoaderRoute: typeof AuthenticatedDocumentsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/document-layouts': {
+      id: '/_authenticated/document-layouts'
+      path: '/document-layouts'
+      fullPath: '/document-layouts'
+      preLoaderRoute: typeof AuthenticatedDocumentLayoutsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/departments': {
@@ -956,6 +1046,13 @@ declare module '@tanstack/react-router' {
       path: '/courses'
       fullPath: '/courses'
       preLoaderRoute: typeof AuthenticatedCoursesRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/clearance': {
+      id: '/_authenticated/clearance'
+      path: '/clearance'
+      fullPath: '/clearance'
+      preLoaderRoute: typeof AuthenticatedClearanceRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/bulk-results': {
@@ -1151,15 +1248,19 @@ interface AuthenticatedRouteChildren {
   AuthenticatedApprovalsRoute: typeof AuthenticatedApprovalsRoute
   AuthenticatedAuditLogsRoute: typeof AuthenticatedAuditLogsRoute
   AuthenticatedBulkResultsRoute: typeof AuthenticatedBulkResultsRoute
+  AuthenticatedClearanceRoute: typeof AuthenticatedClearanceRoute
   AuthenticatedCoursesRoute: typeof AuthenticatedCoursesRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedDepartmentsRoute: typeof AuthenticatedDepartmentsRoute
+  AuthenticatedDocumentLayoutsRoute: typeof AuthenticatedDocumentLayoutsRoute
   AuthenticatedDocumentsRoute: typeof AuthenticatedDocumentsRoute
+  AuthenticatedExamCardRoute: typeof AuthenticatedExamCardRoute
   AuthenticatedExamOfficersRoute: typeof AuthenticatedExamOfficersRoute
   AuthenticatedExamScheduleRoute: typeof AuthenticatedExamScheduleRoute
   AuthenticatedFeesRoute: typeof AuthenticatedFeesRoute
   AuthenticatedFirstLoginRoute: typeof AuthenticatedFirstLoginRoute
   AuthenticatedGraduationRoute: typeof AuthenticatedGraduationRoute
+  AuthenticatedIdCardRoute: typeof AuthenticatedIdCardRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedRegistrationRoute: typeof AuthenticatedRegistrationRoute
   AuthenticatedReportsRoute: typeof AuthenticatedReportsRoute
@@ -1186,15 +1287,19 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedApprovalsRoute: AuthenticatedApprovalsRoute,
   AuthenticatedAuditLogsRoute: AuthenticatedAuditLogsRoute,
   AuthenticatedBulkResultsRoute: AuthenticatedBulkResultsRoute,
+  AuthenticatedClearanceRoute: AuthenticatedClearanceRoute,
   AuthenticatedCoursesRoute: AuthenticatedCoursesRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedDepartmentsRoute: AuthenticatedDepartmentsRoute,
+  AuthenticatedDocumentLayoutsRoute: AuthenticatedDocumentLayoutsRoute,
   AuthenticatedDocumentsRoute: AuthenticatedDocumentsRoute,
+  AuthenticatedExamCardRoute: AuthenticatedExamCardRoute,
   AuthenticatedExamOfficersRoute: AuthenticatedExamOfficersRoute,
   AuthenticatedExamScheduleRoute: AuthenticatedExamScheduleRoute,
   AuthenticatedFeesRoute: AuthenticatedFeesRoute,
   AuthenticatedFirstLoginRoute: AuthenticatedFirstLoginRoute,
   AuthenticatedGraduationRoute: AuthenticatedGraduationRoute,
+  AuthenticatedIdCardRoute: AuthenticatedIdCardRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedRegistrationRoute: AuthenticatedRegistrationRoute,
   AuthenticatedReportsRoute: AuthenticatedReportsRoute,
@@ -1231,6 +1336,7 @@ const rootRouteChildren: RootRouteChildren = {
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   AdmissionsApplyRoute: AdmissionsApplyRoute,
   AdmissionsStatusRoute: AdmissionsStatusRoute,
+  VerifyMatricRoute: VerifyMatricRoute,
   AdmissionsIndexRoute: AdmissionsIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,

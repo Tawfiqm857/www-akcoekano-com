@@ -1,0 +1,1 @@
+ALTER TYPE public.exam_scope_type ADD VALUE IF NOT EXISTS 'college';

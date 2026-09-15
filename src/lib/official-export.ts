@@ -23,17 +23,15 @@ import {
 } from "@/lib/official-sheet";
 import { downloadBlob, downloadZip, safeName } from "@/lib/bulk-export";
 
-const AWARDING_BODY = "FEDERAL UNIVERSITY DUTSIN-MA";
-const AWARDING_ADDRESS = "P.M.B. 5001 KATSINA STATE";
-const SHEET_TITLE = "AFFILIATED COLLEGES OF EDUCATION EXAMINATION RESULT SHEET";
-const INSTITUTION = "Aminu Kano College of Education, Kano";
-const SIGNATORIES = [
-  "Examination Officer",
-  "Head of Department",
-  "Dean of School",
-  "Registrar",
-  "Provost",
-];
+import { getResultSheetBranding } from "@/lib/doc-branding";
+
+// Heading wording, signatories and page options come from the editable
+// result-sheet layout so screen, PDF and Word stay identical.
+const AWARDING_BODY = () => getResultSheetBranding().awarding_body;
+const AWARDING_ADDRESS = () => getResultSheetBranding().awarding_address;
+const SHEET_TITLE = () => getResultSheetBranding().sheet_title;
+const INSTITUTION = () => getResultSheetBranding().institution;
+const SIGNATORIES = () => getResultSheetBranding().signatories;
 const SUMMARY_LABELS = [...CURRENT_COLUMNS, ...PREVIOUS_COLUMNS, ...CUMULATIVE_COLUMNS];
 
 export type SheetLayoutResolver = (sheet: OfficialSheet) => SheetLayout;
@@ -73,7 +71,7 @@ function buildGrid(sheet: OfficialSheet, layout: SheetLayout): SheetGrid {
 
   return {
     scope: sheetScopeLabel(sheet),
-    institution: INSTITUTION,
+    institution: INSTITUTION(),
     department: blank(sheet.department_name),
     programme: blank(sheet.programme_name),
     session: blank(sheet.session_name),
@@ -125,10 +123,11 @@ export async function buildOfficialSheetPdf(
   ]);
   const autoTable = (autoTableMod as unknown as { default: (pdf: unknown, opts: unknown) => void }).default;
 
-  const pdf = new jsPDF({ unit: "pt", format: "a4", orientation: "landscape" });
+  const branding = getResultSheetBranding();
+  const pdf = new jsPDF({ unit: "pt", format: "a4", orientation: branding.orientation });
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
-  const margin = 24;
+  const margin = branding.margin;
 
   sheets.forEach((sheet, index) => {
     if (index > 0) pdf.addPage();
@@ -146,15 +145,15 @@ export async function buildOfficialSheetPdf(
 
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(13);
-    pdf.text(AWARDING_BODY, pageWidth / 2, y, { align: "center" });
+    pdf.text(AWARDING_BODY(), pageWidth / 2, y, { align: "center" });
     y += 12;
     pdf.setFont("helvetica", "normal");
     pdf.setFontSize(8);
-    pdf.text(AWARDING_ADDRESS, pageWidth / 2, y, { align: "center" });
+    pdf.text(AWARDING_ADDRESS(), pageWidth / 2, y, { align: "center" });
     y += 12;
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(9.5);
-    pdf.text(SHEET_TITLE, pageWidth / 2, y, { align: "center" });
+    pdf.text(SHEET_TITLE(), pageWidth / 2, y, { align: "center" });
     y += 14;
 
     pdf.setFontSize(8);
@@ -245,9 +244,9 @@ export async function buildOfficialSheetPdf(
       pdf.addPage();
       signY = margin + 30;
     }
-    const slotWidth = (pageWidth - margin * 2) / SIGNATORIES.length;
+    const slotWidth = (pageWidth - margin * 2) / SIGNATORIES().length;
     pdf.setFontSize(7.5);
-    SIGNATORIES.forEach((role, i) => {
+    SIGNATORIES().forEach((role, i) => {
       const x = margin + slotWidth * i;
       pdf.setLineWidth(0.5);
       pdf.line(x, signY, x + slotWidth - 20, signY);
@@ -397,16 +396,16 @@ export async function buildOfficialSheetDocx(
     children.push(
       new Paragraph({
         alignment: AlignmentType.CENTER,
-        children: [new TextRun({ text: AWARDING_BODY, bold: true, size: 26 })],
+        children: [new TextRun({ text: AWARDING_BODY(), bold: true, size: 26 })],
       }),
       new Paragraph({
         alignment: AlignmentType.CENTER,
-        children: [new TextRun({ text: AWARDING_ADDRESS, size: 16 })],
+        children: [new TextRun({ text: AWARDING_ADDRESS(), size: 16 })],
       }),
       new Paragraph({
         alignment: AlignmentType.CENTER,
         spacing: { before: 60, after: 120 },
-        children: [new TextRun({ text: SHEET_TITLE, bold: true, size: 20 })],
+        children: [new TextRun({ text: SHEET_TITLE(), bold: true, size: 20 })],
       }),
       fieldLine("INSTITUTION", grid.institution),
       fieldLine("DEPARTMENT", grid.department),
@@ -430,9 +429,9 @@ export async function buildOfficialSheetDocx(
       new Paragraph({ spacing: { before: 320 }, children: [] }),
     );
 
-    const signWidth = Math.floor(tableWidth / SIGNATORIES.length);
-    const signWidths = SIGNATORIES.map((_, i) =>
-      i === SIGNATORIES.length - 1 ? tableWidth - signWidth * (SIGNATORIES.length - 1) : signWidth,
+    const signWidth = Math.floor(tableWidth / SIGNATORIES().length);
+    const signWidths = SIGNATORIES().map((_, i) =>
+      i === SIGNATORIES().length - 1 ? tableWidth - signWidth * (SIGNATORIES().length - 1) : signWidth,
     );
     children.push(
       new Table({
@@ -440,7 +439,7 @@ export async function buildOfficialSheetDocx(
         columnWidths: signWidths,
         rows: [
           new TableRow({
-            children: SIGNATORIES.map(
+            children: SIGNATORIES().map(
               (_role, i) =>
                 new TableCell({
                   borders: {
@@ -456,7 +455,7 @@ export async function buildOfficialSheetDocx(
             ),
           }),
           new TableRow({
-            children: SIGNATORIES.map(
+            children: SIGNATORIES().map(
               (role, i) =>
                 new TableCell({
                   borders: {

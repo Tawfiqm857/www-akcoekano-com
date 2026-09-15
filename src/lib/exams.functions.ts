@@ -137,7 +137,10 @@ export const removeLecturerAllocation = createServerFn({ method: "POST" })
 
 // ==================== Part B: Examination officers ====================
 
-const SCOPE = z.enum(["programme", "department", "faculty"]);
+const SCOPE = z.enum(["programme", "department", "faculty", "college"]);
+
+/** Placeholder target stored for a college-wide scope (no single faculty/dept). */
+export const COLLEGE_SCOPE_ID = "00000000-0000-0000-0000-000000000000";
 
 export const listExaminationOfficers = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -163,15 +166,18 @@ export const setExaminationOfficerScope = createServerFn({ method: "POST" })
     z.object({
       user_id: z.string().uuid(),
       scope_type: SCOPE,
-      scope_id: z.string().uuid(),
+      // College scope has no single target; anything else must name one.
+      scope_id: z.string().uuid().optional(),
     }).parse(d)
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertAny(supabase, userId, EO_MANAGE_ROLES);
+    const scope_id = data.scope_type === "college" ? COLLEGE_SCOPE_ID : data.scope_id;
+    if (!scope_id) throw new Error("Select the faculty, department or programme for this scope");
     const { error } = await supabase
       .from("examination_officers")
-      .upsert(data, { onConflict: "user_id,scope_type,scope_id" });
+      .upsert({ user_id: data.user_id, scope_type: data.scope_type, scope_id }, { onConflict: "user_id,scope_type,scope_id" });
     if (error) throw error;
     return { ok: true };
   });
@@ -196,6 +202,14 @@ async function resolveScopedOfferingIds(supabase: any, userId: string, semesterI
     .select("scope_type, scope_id")
     .eq("user_id", userId);
   if (!scopes || scopes.length === 0) return [];
+
+  // College-wide officer: every offering in the college.
+  if (scopes.some((s: any) => s.scope_type === "college")) {
+    let all = supabase.from("course_offerings").select("id");
+    if (semesterId) all = all.eq("semester_id", semesterId);
+    const { data: rows } = await all;
+    return (rows ?? []).map((o: any) => o.id);
+  }
 
   const deptIds = new Set<string>();
 

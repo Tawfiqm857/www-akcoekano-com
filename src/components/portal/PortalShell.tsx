@@ -7,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   LayoutDashboard, User, BookOpen, ClipboardList, Users, Building2, FileCheck2,
   Wallet, GraduationCap, LogOut, Menu, X, Bell, Award, Settings, TrendingUp, Megaphone, AlertTriangle, Archive, CalendarRange, Upload,
-  PanelLeftClose, PanelLeftOpen,
+  PanelLeftClose, PanelLeftOpen, IdCard, ScrollText, ClipboardCheck, LayoutTemplate,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,8 @@ import { FEATURE_FLAGS } from "@/lib/feature-flags";
 import { ThemeToggle } from "@/components/portal/ThemeToggle";
 import { PacedPage } from "@/components/portal/PacedPage";
 import { isPaceExcluded } from "@/lib/pace";
+import { getDefaultTemplates as getDocDefaults } from "@/lib/doc-templates.functions";
+import { setResultSheetBranding, setTranscriptBranding } from "@/lib/doc-branding";
 
 
 type NavGroup = "Overview" | "Academics" | "Results" | "Administration";
@@ -60,7 +62,10 @@ const NAV: NavItem[] = [
   { to: "/scoped-results", label: "Scoped Results", group: "Results", icon: FileCheck2, roles: ["examination_officer"] },
   { to: "/exam-schedule", label: "Exam Timetable", group: "Results", icon: CalendarRange, roles: ["examination_officer","registry","super_admin","ict_admin"] },
   { to: "/allocations", label: "Lecturer Allocations", group: "Academics", icon: Users, roles: ["examination_officer","registry","super_admin","ict_admin"] },
-  // Soft-launched (unlinked): /exam-officers
+  { to: "/exam-officers", label: "Examination Officers", group: "Academics", icon: Users, roles: ["registry","super_admin","ict_admin","provost"] },
+  { to: "/id-card", label: "ID Card", group: "Academics", icon: IdCard, roles: ["student","registry","super_admin","ict_admin","examination_officer"] },
+  { to: "/exam-card", label: "Exam Card", group: "Academics", icon: ScrollText, roles: ["student","registry","super_admin","ict_admin","examination_officer"] },
+  { to: "/clearance", label: "Clearance", group: "Academics", icon: ClipboardCheck, roles: ["student","registry","super_admin","ict_admin","provost","dean","hod","bursary"] },
   { to: "/reports", label: "Reports", group: "Administration", icon: TrendingUp, roles: ["provost","super_admin","ict_admin"] },
   { to: "/announcements", label: "Announcements", group: "Administration", icon: Megaphone, roles: ["provost","registry","super_admin","ict_admin","dean"] },
   { to: "/applications", label: "Admissions", group: "Administration", icon: GraduationCap, roles: ["registry","super_admin","ict_admin","provost"] },
@@ -68,6 +73,7 @@ const NAV: NavItem[] = [
   { to: "/departments", label: "Departments", group: "Administration", icon: Building2, roles: ["super_admin","ict_admin","registry","dean","provost"] },
   { to: "/users", label: "Users & Roles", group: "Administration", icon: Users, roles: ["super_admin","ict_admin"] },
   { to: "/audit-logs", label: "Audit Log", group: "Administration", icon: ClipboardList, roles: ["super_admin","ict_admin"] },
+  { to: "/document-layouts", label: "Document Layouts", group: "Administration", icon: LayoutTemplate, roles: ["super_admin","ict_admin"] },
 
   { to: "/graduation", label: "Graduation", group: "Results", icon: GraduationCap, roles: ["registry","super_admin","ict_admin","provost"] },
   { to: "/standing", label: "Academic Standing", group: "Results", icon: AlertTriangle, roles: ["registry","super_admin","ict_admin","provost","dean","hod"] },
@@ -81,6 +87,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const getUser = useServerFn(getPortalUser);
+  const getDocDefaultsFn = useServerFn(getDocDefaults);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
   useEffect(() => {
@@ -113,6 +120,22 @@ export function PortalShell({ children }: { children: ReactNode }) {
     staleTime: 60_000,
     enabled: hasSession === true,
   });
+
+  // Apply the college's saved document layouts so result sheets and transcripts
+  // (screen, PDF, Word and print) all use the same editable wording.
+  const { data: docDefaults } = useQuery({
+    queryKey: ["doc-template-defaults"],
+    queryFn: () => getDocDefaultsFn(),
+    staleTime: 300_000,
+    enabled: hasSession === true,
+  });
+  useEffect(() => {
+    if (!docDefaults) return;
+    if (docDefaults.result_sheet) setResultSheetBranding(docDefaults.result_sheet);
+    if (docDefaults.transcript) setTranscriptBranding(docDefaults.transcript);
+  }, [docDefaults]);
+
+
 
   // First-login gate:
   //  - staff/admin-created accounts (profiles.must_change_password) MUST change the
