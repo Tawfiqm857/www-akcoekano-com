@@ -27,7 +27,19 @@ Changes:
 - Printable exam card listing the student's registered courses for the current semester, with photo, matric number, venue and date per paper when the timetable has them, plus signature boxes for invigilator and student.
 - Available to any student with registered courses; registry and examination officers can print for a student or a whole offering.
 
-## 4. Also missing — recommended, not built in this round
+## 4. Layout designer for result sheets and transcripts (super admin)
+
+Today only column visibility, order and credit allowances can be changed, one sheet at a time. Add a proper design tool:
+
+- New **Document Layouts** page, super admin only, with two tabs: Official Result Sheet and Student Transcript.
+- Editable per template: heading lines (institution, department, programme, session, level, semester wording), which column groups appear (credit, current, previous, cumulative, remark), column labels and widths, page size and orientation, margins, font size, whether the crest shows, watermark text, and the signature blocks (label plus who signs, add or remove rows).
+- Live preview beside the editor using real sheet data, so the change is visible before saving.
+- Save as the college default, or save named variants (for example "Senate copy", "Departmental copy") that staff pick when exporting or printing.
+- One-click restore to the current FUDMA/AKCOE default, and a version history so an earlier layout can be brought back.
+- Screen view, PDF and DOCX exports all read the same saved layout, so printed output matches the preview.
+- Existing per-sheet column edits keep working and override the template for that department/level/semester.
+
+## 5. Also missing — recommended, not built in this round
 
 Listed so we can sequence them:
 - Teaching practice and SIWES records (needed for NCE graduation checks — the eligibility function already expects them).
