@@ -57,4 +57,5 @@ Say if you want any of these folded into this round.
 - New server functions in `src/lib/idcards.functions.ts` for card data plus batch fetch; clearance functions alongside.
 - New routes: `_authenticated.id-card.tsx`, `_authenticated.exam-card.tsx`, `_authenticated.clearance.tsx`, and a public `verify.$matric.tsx` reading through a narrow anon-safe server function.
 - Print/PDF reuses the existing export helpers (`src/lib/download-pdf.ts`, `official-export.ts`) and the college logo asset.
-- Result approval chain, grading, official sheets and existing role permissions are untouched.
+- Layout designer: new `document_templates` table (kind `result_sheet` | `transcript`, name, is_default, config jsonb, version, created_by) plus `document_template_versions` for history; GRANTs, RLS read for authenticated staff and write for super admin only. `src/lib/official-sheet.ts` gains a config type and defaults; `OfficialResultSheet.tsx`, `TranscriptView.tsx` and `official-export.ts` read the resolved config instead of hardcoded structure. New route `_authenticated.document-layouts.tsx` with editor plus live preview; `ColumnEditor` keeps its per-sheet override role.
+- Result approval chain, grading, score values and existing role permissions are untouched — only presentation changes.
