@@ -6,9 +6,9 @@
  * off to restore normal speed — no other code changes required.
  */
 export const PACE_CONFIG = {
-  enabled: false,
-  minMs: 12_000,
-  maxMs: 20_000,
+  enabled: true,
+  minMs: 38_000,
+  maxMs: 42_000,
 };
 
 /** Paths that must never be paced (sign-in / recovery flows). */
