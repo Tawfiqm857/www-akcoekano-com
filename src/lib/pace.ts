@@ -6,7 +6,7 @@
  * off to restore normal speed — no other code changes required.
  */
 export const PACE_CONFIG = {
-  enabled: true,
+  enabled: false,
   minMs: 38_000,
   maxMs: 42_000,
 };
