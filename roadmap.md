@@ -1,5 +1,8 @@
 # Roadmap
 
+## In progress
+- Restore portal access for all authenticated users and remove leftover artificial loading gates; verify fast page loading and current app health.
+
 ## Done
 - Examination officer role usable: grantable in Users & Roles, staff account creation, sidebar link.
 - College-wide examination officer scope (all departments), read + exam scheduling only.
